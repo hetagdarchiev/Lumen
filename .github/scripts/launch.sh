@@ -4,6 +4,10 @@ set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = true
 case "$(uname -s)" in
   Darwin)
+    test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+    export LANG=en_US.UTF-8
+    swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" \
+      .github/scripts/check-mac-window.swift -o "$RUNNER_TEMP/check-mac-window"
     executable="$PWD/Lumen.app/Contents/MacOS/Lumen.Desktop"
     storage="$HOME/Library/Application Support/Lumen"
     ;;
@@ -33,22 +37,15 @@ done
 
 check_window() {
   if [[ "$RUNNER_OS" == Linux ]]; then
-    xwininfo -root -tree | grep -E '("(Lumen|Люмен)"|Lumen\.Desktop).*([4-9][0-9]{2}|1[0-9]{3})x[0-9]+'
+    for _ in {1..50}; do
+      kill -0 "$1"
+      if xwininfo -root -tree | grep -E '("(Lumen|Люмен)"|Lumen\.Desktop).*([4-9][0-9]{2}|1[0-9]{3})x[0-9]+'; then return; fi
+      sleep 1
+    done
+    echo "No visible application window"
+    return 1
   else
-    swift - "$1" <<'SWIFT'
-import CoreGraphics
-import Foundation
-let pid = Int(CommandLine.arguments[1])!
-let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements], kCGNullWindowID) as? [[String:Any]] ?? []
-let found = windows.contains { window in
-    guard window[kCGWindowOwnerPID as String] as? Int == pid,
-          let rect = window[kCGWindowBounds as String] as? [String:NSNumber]
-    else { return false }
-    return (rect["Width"]?.doubleValue ?? 0) >= 355 && (rect["Height"]?.doubleValue ?? 0) >= 470
-}
-if !found { exit(1) }
-print("Found a native Lumen window")
-SWIFT
+    "$RUNNER_TEMP/check-mac-window" "$1"
   fi
 }
 
@@ -64,8 +61,15 @@ key=""
 for n in 1 2; do
   # A second launch from a different directory must find the same vault.
   cd "$(mktemp -d "$RUNNER_TEMP/launch.XXXXXXXX")"
+  started=$SECONDS
   "$executable" &
   pid=$!
+  # The journal already exists on the second launch. Wait for the new window
+  # independently so that a previous run's files cannot mark the app ready.
+  check_window "$pid"
+  echo "Launch $n reached a native window in $((SECONDS-started)) s including test overhead"
+  sleep 3
+  kill -0 "$pid"
   for _ in {1..40}; do
     kill -0 "$pid"
     if [[ -e "$PWD/Lumen" ]]; then echo "Unexpected data in working directory"; exit 1; fi
@@ -84,8 +88,7 @@ for n in 1 2; do
   current=$(shasum -a 256 "$storage/vault.key")
   if [[ "$n" == 1 ]]; then key="$current"; else test "$current" = "$key"; fi
   test ! -e "$storage/startup.log"
-  sleep 3
-  check_window "$pid"
+  test ! -e "$PWD/Lumen"
   kill -0 "$pid"
   stop_app
   echo "OK launch $n, native window, private profile and persistent encrypted sample journal"
