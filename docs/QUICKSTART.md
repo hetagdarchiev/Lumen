@@ -10,12 +10,12 @@ En [la última versión](https://github.com/hetagdarchiev/Lumen/releases/latest)
 
 **¿Actualizas desde la versión 1.x?** Antes de instalar 2.0, crea una copia en cada dispositivo con **Ajustes → Crear copia**. Protege el archivo JSON, que se puede leer sin contraseña. Actualiza todos los dispositivos vinculados. En Android, instala el APK sin desinstalar Lumen. Al abrir la nueva versión, se cifra el diario local. La versión anterior ya no podrá leerlo.
 
-**Linux** · Si después de actualizar a 2.0.1 solo ves ejemplos, conserva la carpeta anterior. [Cómo recuperar tus datos](LINUX.md) (en inglés).
+**Linux** · Si tras actualizar no ves tus registros, conserva la carpeta anterior. [Cómo recuperar tus datos](LINUX.md) (en inglés).
 
 ### Empieza con tus datos
 
 1. Abre **Ajustes** desde **Más** en el móvil o desde la barra lateral en el ordenador. En **Apariencia → Idioma de la aplicación**, elige **Español** en cada dispositivo.
-2. En **Ajustes**, pulsa **Quitar ejemplos**. Tus registros se conservan. Elige la moneda en **Mi perfil → Moneda**. Se aplica a todos los registros sin convertir los importes.
+2. El registro comienza vacío. Al actualizar, Lumen conserva tus cambios y elimina los ejemplos originales que reconoce. Elige la moneda en **Mi perfil → Moneda**. Se aplica a todos los registros sin convertir los importes.
 3. En **Resumen → + → Suscripción**, indica el servicio, el importe y el vencimiento. Si eliges **Año** y pagas 120 € al año, verás un promedio de 10 € al mes. En el móvil, selecciona **Ajustes → Recordatorios → Activar avisos**. El pago o la cancelación se hacen en el propio servicio.
 4. En **Plan**, añade carteras, límites, metas de ahorro y pagos periódicos. Pulsa **Hasta el cobro** para ver el cálculo por día. Con **Escanear recibo**, revisa el total y la fecha antes de guardar. La imagen se procesa en el dispositivo.
 
@@ -44,12 +44,12 @@ El organizador, el titular de la suscripción y quien la consulta deben estar co
 
 **从 1.x 升级前**，请先在每台设备上选择 **设置 → 保存备份**。旧版 JSON 备份无需密码即可读取，请妥善保管。更新所有已配对设备。Android 上请直接覆盖安装，不要卸载旧版。首次打开 2.0 时，本地账本会自动加密，此后旧版将无法打开它。
 
-**Linux** · 如果升级到 2.0.1 后只看到示例，请保留原来的文件夹。参阅[恢复账本的步骤](LINUX.md)（英文）。
+**Linux** · 如果升级后看不到原有记录，请保留原来的文件夹。参阅[恢复账本的步骤](LINUX.md)（英文）。
 
 ### 首次使用
 
 1. 在手机上打开 **更多 → 设置**，在电脑上从侧边栏打开 **设置**。进入 **外观 → 应用语言**，选择 **简体中文**。每台设备需单独设置语言。
-2. 在 **设置** 中选择 **清除示例**，自己的记录会保留。在 **个人资料 → 货币** 中为所有记录选择一种货币，例如 USD。切换货币不会按汇率换算金额。
+2. 新账本为空。升级时，Lumen 会保留你编辑过的记录，并移除可识别的未修改示例。在 **个人资料 → 货币** 中为所有记录选择一种货币，例如 USD。切换货币不会按汇率换算金额。
 3. 在 **概览 → + → 订阅** 中填写服务名称、金额和到期日。例如，年费为 120 美元，计费周期选 **每年**，月均费用就是 10 美元。在手机上选择 **设置 → 提醒 → 开启通知**。付款或取消订阅需前往服务商的平台办理。
 4. 在 **计划** 中添加钱包、分类限额、储蓄目标和定期收支。点 **距发薪日** 查看每日可用金额的计算过程。用 **识别小票** 读取照片后，请先核对金额和日期再保存。图像在设备上处理。
 
@@ -78,12 +78,12 @@ El organizador, el titular de la suscripción y quien la consulta deben estar co
 
 **1.x から更新する前に**、すべての端末で **設定 → バックアップを保存** を選びます。旧版の JSON はパスワードなしで読めるため、安全な場所に保管してください。連携した端末をすべて更新します。Android では旧版を削除せずに上書きします。2.0 の初回起動時に端末の帳簿が暗号化され、旧版では開けなくなります。
 
-**Linux** · 2.0.1 に更新した後にサンプルしか表示されない場合は、以前のフォルダを残してください。[データの復元手順](LINUX.md)（英語）をご覧ください。
+**Linux** · 更新後に以前の記録が見つからない場合は、以前のフォルダを残してください。[データの復元手順](LINUX.md)（英語）をご覧ください。
 
 ### 最初の設定
 
 1. スマートフォンでは **その他 → 設定**、PC ではサイドバーの **設定** を開きます。端末ごとに **外観 → アプリの言語** で **日本語** を選びます。
-2. **設定 → サンプルを削除** でサンプルだけを消せます。**プロフィール → 通貨** で、すべての記録に使う通貨（例：USD）を選びます。通貨を変更しても金額は換算されません。
+2. 新しい帳簿は空です。更新時に編集済みの記録は残り、元のままと確認できたサンプルだけが削除されます。**プロフィール → 通貨** で、すべての記録に使う通貨（例：USD）を選びます。通貨を変更しても金額は換算されません。
 3. **ホーム → + → サブスク** でサービス名、金額、有効期限を入力します。たとえば年額 120 ドルで支払い周期を **毎年** にすると、月平均は 10 ドルです。スマートフォンでは **設定 → リマインダー → 通知をオンにする** で通知を受け取れます。支払いや解約は各サービスで行ってください。
 4. **プラン** でウォレット、カテゴリごとの予算、貯蓄目標、定期的な収支を登録します。**給料日まで** をタップすると、1 日あたりの金額の内訳を確認できます。**レシートを読み取る** で写真を選び、金額と日付を確認してから保存します。画像は端末内で処理されます。
 

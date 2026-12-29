@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Android.apk">Android&nbsp;APK</a></b> ·
-  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Windows-x64.exe">Windows&nbsp;x64</a></b> ·
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/Lumen-2.1.0-Android.apk">Android&nbsp;APK</a></b> ·
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/Lumen-2.1.0-Windows-x64.exe">Windows&nbsp;x64</a></b> ·
   <b><a href="#downloads">macOS&nbsp;&amp;&nbsp;Linux</a></b> ·
-  <a href="https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1">All&nbsp;downloads</a>
+  <a href="https://github.com/hetagdarchiev/Lumen/releases/tag/v2.1.0">All&nbsp;downloads</a>
 </p>
 
 <p align="center">
@@ -21,29 +21,31 @@
   <img src="Preview/v2/en/bills.png" width="22%" alt="Phone showing monthly and annual subscription costs and the next renewal">
 </p>
 
-Lumen is a personal finance app for phones and computers. Start with the sample journal or use your own data. No account or browser required. The interface is available in English, Russian, Spanish, Simplified Chinese and Japanese.
+Lumen is a personal finance app for phones and computers. New journals start empty. No account or browser required. The interface is available in English, Russian, Spanish, Simplified Chinese and Japanese.
 
 <a id="downloads"></a>
 
-## Download Lumen 2.0.1
+## Download Lumen 2.1.0
+
+**New in 2.1** · Scan a code with the phone camera and confirm the destination. A fresh journal starts empty. Before updating, back up each device and upgrade all linked devices. Lumen keeps edited records and removes recognized, unchanged examples. [Security and firewall notices](docs/SECURITY.md).
 
 > **Updating from 1.x?** In the old version, choose **Settings → Save backup** on each device. Store the unencrypted JSON privately. Update all linked devices. On first launch, 2.0 encrypts your local journal. Older versions cannot open the new format.
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 6+ | [Signed APK](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Android.apk) | Open the APK in Files. To update, install over the existing app. |
-| Windows 10 (2004)+ | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Windows-x64.exe) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Windows-arm64.exe) | Run the EXE. Most Intel and AMD PCs use x64. |
-| macOS | [Apple Silicon](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-macOS-Apple-Silicon.zip) · [Intel](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-macOS-Intel.zip) | Unzip and move `Lumen.app` to Applications. |
-| Linux | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Linux-x64.tar.gz) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Linux-arm64.tar.gz) | Extract and run `./Lumen/Lumen`. Requires glibc and X11 or XWayland. [Upgrading on Linux](docs/LINUX.md). |
+| Android 6+ | [Signed APK](https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/Lumen-2.1.0-Android.apk) | Open the APK in Files. To update, install over the existing app. |
+| Windows 10 (2004)+ | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/Lumen-2.1.0-Windows-x64.exe) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/Lumen-2.1.0-Windows-arm64.exe) | Run the EXE. Most Intel and AMD PCs use x64. |
+| macOS | [Apple Silicon](https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/Lumen-2.1.0-macOS-Apple-Silicon.zip) · [Intel](https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/Lumen-2.1.0-macOS-Intel.zip) | Unzip and move `Lumen.app` to Applications. |
+| Linux | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/Lumen-2.1.0-Linux-x64.tar.gz) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/Lumen-2.1.0-Linux-arm64.tar.gz) | Extract and run `./Lumen/Lumen`. Requires glibc and X11 or XWayland. [Upgrading on Linux](docs/LINUX.md). |
 | iPhone & iPad | [Source + widget](Lumen.iOS) | Requires [Xcode and Apple signing](docs/BUILD.md#iphone). No signed IPA is available. |
 
-[SHA-256 checksums](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/SHA256SUMS.txt) · [How to check a file](docs/TESTING.md#verify-download) · [Release notes](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1) · [Verification report](docs/TESTING.md)
+[SHA-256 checksums](https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/SHA256SUMS.txt) · [How to check a file](docs/TESTING.md#verify-download) · [Release notes](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.1.0) · [Verification report](docs/TESTING.md)
 
 Desktop downloads include .NET. Windows has no Authenticode publisher signature. The macOS app has no Developer ID signature or Apple notarization. Your system may warn you or block launch.
 
 ## Start with one payday and one bill
 
-1. **Open Settings.** On a phone, find it under **More**. Choose **Remove examples** when you are ready. Set your currency and payday in **My profile**. Changing the currency does not convert amounts.
+1. **Open Settings.** On a phone, find it under **More**. Set your currency and payday in **My profile**. Changing the currency does not convert amounts.
 2. **Open [Plan](Preview/v2/en/plan.png).** Give each [wallet](Preview/v2/en/wallets.png) an opening balance, set a category budget and add recurring income or expenses. Transfers between your own wallets don't count as spending. Tap [Until payday](Preview/v2/en/payday.png) to see how bills, debts and savings goals affect your daily estimate.
 3. **Tap + → Scan receipt.** Choose a photo and check the merchant, total, date, category and wallet before saving. Text recognition runs on the device. Windows needs an OCR language pack or Tesseract. On Linux and macOS install Tesseract with the receipt language. You can also paste text.
 4. **Open [Subscriptions](Preview/v2/en/subscriptions.png).** A $120 yearly plan adds $10 to your monthly average. Choose **Renew**, **Cancel** or **Decide**. On a phone, enable **Settings → Reminders → Turn notifications on**. Manage actual payments and cancellations with the provider. After paying, choose **Record renewal** to move the date forward and optionally add an expense.
@@ -72,7 +74,7 @@ The organizer needs to be reachable. For a shared subscription its owner also ne
 
 | Connection | Setup | Availability |
 | --- | --- | --- |
-| Computer ↔ phone on your home network | On the computer, open **Settings → Sync → Create code on this PC**. On the phone, use **More → Sync → Scan QR code** or enter the full code. Check it and tap **Connect**. | Keep both apps open. Edits made offline merge on reconnect. |
+| Computer ↔ phone on your home network | On the computer, open **Settings → Sync → Create code on this PC**. On the phone, use **More → Sync → Scan QR code** or enter the full code. Check the destination and scope, then tap **Connect**. | Keep both apps open. Edits made offline merge on reconnect. |
 | Personal devices on different networks | Use **Settings → Over the internet** and an **L2** code on your own [HTTPS relay](docs/RELAY.md). | The relay keeps an encrypted copy. Devices can connect at different times. |
 | Family on different networks | Choose **Over the internet** in the family invitation to get an **F2** code. | The same live sharing rules apply. The relay forwards messages without keeping a family journal. |
 

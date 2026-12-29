@@ -1,4 +1,29 @@
-# Lumen 2.0.1 · Verification
+# Lumen 2.1.0 · Verification
+
+[Build and reproduce](BUILD.md) · [Windows, Linux and Android CI](https://github.com/hetagdarchiev/Lumen/actions/runs/52618855385) · [iOS workflow](https://github.com/hetagdarchiev/Lumen/actions/runs/52618873711) · [Check a download](#verify-download) · [Security notices](SECURITY.md)
+
+**562 checks passed locally.** These include 236 model tests, 82 sync tests, 58 peer tests, 28 relay tests, 144 UI checks, 6 stress checks and 8 Windows checks. The [20 QR checks](../Tests/QrJoinTests.cs) in the UI suite cover personal and family invitations over LAN and HTTPS, PNG and JPEG, destination preview, cancellation, input validation and duplicate taps. The local stress run imported 20,000 encrypted records in 352 ms. Reopening and rendering the first frame took 1,018 ms. Median cached tab switching took 61 ms.
+
+### Android 15 and Windows
+
+- The signed four-architecture APK on an Android 15 emulator matched the local release file by SHA-256. A fresh journal had no starter entries. The emulator camera was fed a test pairing image. The phone requested camera access, showed the destination and waited for confirmation. A task came from the Windows test host, its completed state went back, and a second task arrived on Android. The host ran the Lumen sync library on loopback through the emulator gateway. Physical Wi-Fi routers, phone optics and camera autofocus were outside this test.
+- For an in-place update from 2.0.1, the tester added one task and marked one sample task complete. Both remained after upgrading. The seven untouched tasks and sample balance disappeared. [Model tests](../ModelTests/LegacyExamplesTests.cs) also cover backups and merges.
+- All six desktop packages contained the same Lumen library. Windows Defender reported no threats in the folder containing the seven release binaries. This is a point-in-time scan on Windows. The Windows builds have no Authenticode signature. The APK passed v1/v2/v3 signature checks with the previous certificate, four ABI checks, 64-bit 16 KB library alignment checks and five OCR model hash checks. The local [SHA256SUMS.txt](https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/SHA256SUMS.txt) digest was `964598411b536489bfb4fdf5386c3d16f6a51ecc1bcb142775e57d07fd89e730`.
+- The iPhone camera still needs a physical-device test with an Apple-signed build.
+
+<p>
+  <img src="../Preview/verification/empty-210.png" width="30%" alt="Fresh Android journal with no transactions">
+  <img src="../Preview/verification/qr-210.png" width="30%" alt="QR destination before connecting to the test host">
+  <img src="../Preview/verification/tasks-210.png" width="30%" alt="Task created on Windows and another completed on Android">
+</p>
+
+### Проверки версии 2.1.0
+
+Прошли 562 автоматические проверки. На эмуляторе Android 15 камера считала тестовый QR с адресом модуля синхронизации, запущенного на Windows. После подтверждения задачи синхронизировались в обе стороны. При обновлении с 2.0.1 сохранились созданная задача и изменённый пример. Для проверки камеры iPhone нужен физический телефон с подписанной сборкой.
+
+---
+
+# Lumen 2.0.1 · Historical verification
 
 [Build and reproduce](BUILD.md) · [Client and relay checks](https://github.com/hetagdarchiev/Lumen/actions/runs/52600378948) · [Changelog](../CHANGELOG.md)
 
@@ -148,17 +173,17 @@ The iPhone 17 simulator on both [Apple Silicon](https://github.com/hetagdarchiev
 
 ## Check a download · Проверка файла
 
-Open a terminal in the download folder. Pick the command for your computer and replace the example filename with the exact file you downloaded. For Android, check the APK on your computer before copying it to your phone. Compare all 64 characters with the line for that file in [SHA256SUMS.txt](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/SHA256SUMS.txt). If they differ, discard the download and get a fresh copy from the [release page](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1).
+Open a terminal in the download folder. Pick the command for your computer and replace the example filename with the exact file you downloaded. For Android, check the APK on your computer before copying it to your phone. Compare all 64 characters with the line for that file in [SHA256SUMS.txt](https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/SHA256SUMS.txt). If they differ, discard the download and get a fresh copy from the [release page](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.1.0).
 
-Откройте терминал в папке загрузок. Выберите команду для своей системы и подставьте имя скачанного файла. APK для Android можно проверить на компьютере перед переносом на телефон. Сравните все 64 символа со строкой своего файла в [SHA256SUMS.txt](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/SHA256SUMS.txt). Если есть отличия, не открывайте файл. Скачайте его заново со [страницы выпуска](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1).
+Откройте терминал в папке загрузок. Выберите команду для своей системы и подставьте имя скачанного файла. APK для Android можно проверить на компьютере перед переносом на телефон. Сравните все 64 символа со строкой своего файла в [SHA256SUMS.txt](https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/SHA256SUMS.txt). Если есть отличия, не открывайте файл. Скачайте его заново со [страницы выпуска](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.1.0).
 
 | System · Система | Command · Команда |
 | --- | --- |
-| Windows PowerShell | `(Get-FileHash -LiteralPath .\Lumen-2.0.1-Windows-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()` |
-| macOS | `shasum -a 256 Lumen-2.0.1-macOS-Apple-Silicon.zip` |
-| Linux | `sha256sum Lumen-2.0.1-Linux-x64.tar.gz` |
+| Windows PowerShell | `(Get-FileHash -LiteralPath .\Lumen-2.1.0-Windows-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()` |
+| macOS | `shasum -a 256 Lumen-2.1.0-macOS-Apple-Silicon.zip` |
+| Linux | `sha256sum Lumen-2.1.0-Linux-x64.tar.gz` |
 
-## Packages
+## Packages from 2.0.1
 
 [Android CI](https://github.com/hetagdarchiev/Lumen/actions/runs/52600378948/job/162764439319) finished with zero errors and AVA3001. The [Android project](../Lumen.Android/Lumen.Android.csproj) opts into an unstable font API to load the bundled CJK font. Check Chinese and Japanese text when upgrading Avalonia.
 
@@ -194,7 +219,7 @@ The [upgrade check](../.github/scripts/UpgradeTests/Program.cs) downloaded 1.3.0
 
 These checks use synthetic data. The two Android emulators ran with software rendering on a shared Windows host. Startup time varied with host load, especially when both were booting. The final two Android crash logs contained no Lumen crashes. These checks do not establish phone launch times, battery life, delivery timing on a particular carrier or router, or behavior under every manufacturer's background restrictions. Physical Android phones, a signed installation on iPhone or iPad, Face ID, actual store distribution, Windows publisher trust and Apple notarization remain outside this run. Keep independent backups. [Report an issue](https://github.com/hetagdarchiev/Lumen/issues/new?template=bug.yml) with invented records and no pairing keys, private files or QR images.
 
-## Кратко по-русски
+## Кратко о версии 2.0.1
 
 Пройдено 547 проверок. Из них 534 выполнены локально. Ещё 11 проверяют обмен через HTTPS и WSS, две относятся к Linux. В число входят тесты журнала, сети, семейного доступа, сервера, интерфейса, нагрузки и интеграции с Windows. Снимки, повторы и ручные проверки в него не включены. В тесте на 20 000 записей повторное открытие и первый кадр без вывода окна заняли 1 095 мс, медиана переключения разделов составила 80 мс.
 
