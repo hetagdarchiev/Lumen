@@ -7,7 +7,7 @@ using Avalonia.Android;
 namespace Lumen.Droid;
 
 [Activity(
-    Label = "Люмен",
+    Label = "@string/lumen_name",
     MainLauncher = true,
     Exported = true,
     Theme = "@style/LumenTheme",
@@ -24,5 +24,6 @@ public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.Ap
     }
 
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) =>
-        base.CustomizeAppBuilder(builder).WithInterFont();
+        base.CustomizeAppBuilder(builder).WithLumenFonts(CjkFontCollection.Source)
+            .ConfigureFonts(fonts => fonts.AddFontCollection(new CjkFontCollection()));
 }

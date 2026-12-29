@@ -36,3 +36,10 @@ node_modules/
 *.aab
 *.app/
 .dotnet/
+**/language.txt
+**/family-lan.json
+**/membership.json
+**/family-shares.json
+**/family-lan.json.*
+**/lan.json.*
+**/ledger.json.*

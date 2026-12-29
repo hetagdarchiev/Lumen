@@ -9,7 +9,8 @@ using System.Text.Json.Serialization;
 
 namespace Lumen;
 
-internal sealed record LanSettings(string Host, int Port, string Secret, byte[]? Pin, byte[]? Certificate);
+internal sealed record LanSettings(string Host, int Port, string Secret, byte[]? Pin, byte[]? Certificate,
+    bool Family = false, byte[]? DeviceKey = null);
 
 [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
 [JsonSerializable(typeof(LanSettings))]
@@ -27,8 +28,11 @@ public sealed partial class LanSync : IDisposable
     readonly Func<string> snapshot;
     readonly Func<string, Task> receive;
     readonly bool loopback;
+    readonly bool family;
+    readonly Func<IPAddress?>? loopbackAddress;
     Session? current;
     bool disposed;
+    bool identitySaved;
 
     sealed class Session(LanSettings settings, bool resume)
     {
@@ -36,25 +40,45 @@ public sealed partial class LanSync : IDisposable
         internal readonly CancellationTokenSource Stop = new();
         internal readonly TaskCompletionSource Ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TcpListener? Listener;
-        internal bool Saved = resume;
+        internal volatile bool Saved = resume;
+        internal CancellationTokenSource? Attempt, Accept;
+        internal bool Retrying;
+        internal long LastResponse, LastWake;
         internal int Clients;
+        internal bool Online;
+        internal TcpClient? FamilyPeer;
+        internal readonly bool Resuming = resume;
     }
 
     public string Code { get; private set; } = "";
     public string Status { get; private set; } = Off;
     public string Mode { get; private set; } = "off";
+    public bool Connected
+    {
+        get { lock (gate) return current is { } s && (s.Online || Volatile.Read(ref s.Clients) > 0); }
+    }
+    public bool Bound
+    {
+        get { lock (gate) return family && Mode == "host" && current?.Settings.DeviceKey != null; }
+    }
     public event Action? Changed;
 
     public LanSync(string folder, Func<string> snapshot, Func<string, Task> receive)
         : this(folder, snapshot, receive, false) { }
 
+    public LanSync(string folder, Func<string> snapshot, Func<string, Task> receive, bool familyChannel, bool loopbackOnly)
+        : this(folder, snapshot, receive, loopbackOnly, null, familyChannel) { }
+
     // The test runner never discovers or opens a physical interface.
-    internal LanSync(string folder, Func<string> snapshot, Func<string, Task> receive, bool loopbackOnly)
+    internal LanSync(string folder, Func<string> snapshot, Func<string, Task> receive, bool loopbackOnly,
+                     Func<IPAddress?>? loopbackAddress = null, bool useFamily = false)
     {
-        file = Path.Combine(folder, "lan.json");
+        family = useFamily;
+        file = Path.Combine(folder, family ? "family-lan.json" : "lan.json");
         this.snapshot = snapshot;
         this.receive = receive;
         loopback = loopbackOnly;
+        this.loopbackAddress = loopbackAddress;
     }
 
     static bool IsPhone => OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
@@ -62,43 +86,100 @@ public sealed partial class LanSync : IDisposable
     public Task StartHostAsync()
     {
         if (IsPhone) throw new InvalidOperationException("Включите приём подключений на компьютере.");
-        var settings = new LanSettings("", 0, RandomNumberGenerator.GetString(Alphabet, SecretLength), null, null);
+        var settings = new LanSettings("", 0, RandomNumberGenerator.GetString(Alphabet, SecretLength), null, null, family);
         return Begin(settings, true, false);
     }
 
     public Task ConnectAsync(string code)
     {
-        var parts = code.Trim().Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
+        code = code.Trim();
+        if (code.StartsWith("F1 ", StringComparison.Ordinal) != family)
+            throw new InvalidOperationException(BadCode);
+        if (family) code = code[3..];
+        var parts = code.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 2 || !IPEndPoint.TryParse(parts[0], out var ep) ||
             ep.Port < 1024 || !Allowed(ep.Address))
             throw new InvalidOperationException(BadCode);
         var secret = new string(parts[1].Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray())
             .ToUpperInvariant().Replace('O', '0').Replace('I', '1').Replace('L', '1');
         if (!ValidSecret(secret)) throw new InvalidOperationException(BadCode);
-        return Begin(new LanSettings(ep.Address.ToString(), ep.Port, secret, null, null), false, false);
+        var target = new LanSettings(ep.Address.ToString(), ep.Port, secret, null, null, family);
+        if (!family) return Begin(target, false, false);
+        Session session;
+        bool relocate;
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (current != null && (Mode != "client" || !current.Saved))
+                throw new InvalidOperationException("Сначала отключите текущую синхронизацию.");
+            // A changed host IP/port must not discard the device key or silently
+            // replace the host identity. Only Stop explicitly forgets a pairing.
+            relocate = File.Exists(file);
+            if (relocate)
+            {
+                var previous = Load();
+                if (previous.Certificate != null || previous.Secret != secret)
+                    throw new InvalidOperationException(BadCode);
+                target = previous with { Host = target.Host, Port = target.Port };
+            }
+            else if (identitySaved) throw new InvalidOperationException(BadCode);
+            if (current != null)
+            {
+                if (target.DeviceKey == null || current.Settings.Secret != secret)
+                    throw new InvalidOperationException(BadCode);
+                if (current.Online && current.Settings.Host == target.Host && current.Settings.Port == target.Port)
+                    return Task.CompletedTask;
+                CancelSession();
+            }
+            session = Prepare(target, false, false);
+        }
+        return ConnectFamilyAsync(session, relocate);
+    }
+
+    async Task ConnectFamilyAsync(Session session, bool relocate)
+    {
+        try { await RunSession(session, false).ConfigureAwait(false); }
+        catch (InvalidOperationException) when (relocate)
+        {
+            // A typo in the new address must not strand a previously paired
+            // client. A failed TLS check never overwrites the trusted endpoint.
+            await ResumeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     static bool ValidSecret(string? s) => s?.Length == SecretLength && s.All(Alphabet.Contains);
 
+    LanSettings Load()
+    {
+        var s = JsonSerializer.Deserialize(File.ReadAllBytes(file), LanJson.Default.LanSettings);
+        if (s == null || s.Family != family || !ValidSecret(s.Secret) || s.Port is < 1024 or > 65535 ||
+            !IPAddress.TryParse(s.Host, out var address) || !Allowed(address) ||
+            (s.Certificate == null ? s.Pin?.Length != 32 : IsPhone || s.Certificate.Length == 0 || s.Pin != null) ||
+            (family ? (s.Certificate == null ? s.DeviceKey is not { Length: > 0 and <= 512 }
+                : s.DeviceKey != null && s.DeviceKey.Length != 32) : s.DeviceKey != null))
+            throw new InvalidDataException();
+        identitySaved = true;
+        return s;
+    }
+
     public Task ResumeAsync()
     {
+        Session? session = null;
         lock (gate)
         {
             if (disposed || current != null || !File.Exists(file)) return Task.CompletedTask;
             try
             {
-                var s = JsonSerializer.Deserialize(File.ReadAllBytes(file), LanJson.Default.LanSettings);
-                if (s == null || !ValidSecret(s.Secret) || s.Port is < 1024 or > 65535 ||
-                    !IPAddress.TryParse(s.Host, out var address) || !Allowed(address) ||
-                    (s.Certificate == null ? s.Pin?.Length != 32 : IsPhone || s.Certificate.Length == 0))
-                    throw new InvalidDataException();
-                return Begin(s, s.Certificate != null, true);
+                var s = Load();
+                session = Prepare(s, s.Certificate != null, true);
             }
             catch
             {
                 Status = "Не удалось прочитать настройки. Повторите сопряжение.";
             }
         }
+        if (session != null) return RunSession(session, session.Settings.Certificate != null);
         Changed?.Invoke();
         return Task.CompletedTask;
     }
@@ -106,21 +187,67 @@ public sealed partial class LanSync : IDisposable
     Task Begin(LanSettings settings, bool host, bool resume)
     {
         Session session;
-        lock (gate)
-        {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            if (current != null) throw new InvalidOperationException("Сначала отключите текущую синхронизацию.");
-            session = current = new Session(settings, resume);
-            Mode = host ? "host" : "client";
-            Status = host ? "Подготовка подключения…" : "Подключение к компьютеру…";
-        }
+        lock (gate) session = Prepare(settings, host, resume);
+        return RunSession(session, host);
+    }
+
+    // Must run under gate. Notify observers only after the lock is released.
+    Session Prepare(LanSettings settings, bool host, bool resume)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (current != null) throw new InvalidOperationException("Сначала отключите текущую синхронизацию.");
+        var session = current = new Session(settings, resume);
+        Mode = host ? "host" : "client";
+        Status = host ? "Подготовка подключения…" : "Подключение к компьютеру…";
+        return session;
+    }
+
+    Task RunSession(Session session, bool host)
+    {
         _ = Task.Run(() => RunAsync(session, host));
         Changed?.Invoke();
-        return resume ? Task.CompletedTask : session.Ready.Task;
+        return session.Resuming ? Task.CompletedTask : session.Ready.Task;
     }
 
     public void Stop() => End(false);
     public void Dispose() => End(true);
+
+    // OS activation may fire repeatedly. Keep live connections and settings, but
+    // interrupt a stale socket or backoff without waiting for the old TCP timeout.
+    public void Wake()
+    {
+        lock (gate)
+        {
+            if (current is not { Saved: true, Attempt: { } attempt } s || attempt.IsCancellationRequested) return;
+            long now = DateTime.UtcNow.Ticks;
+            if (Math.Abs(now - s.LastWake) < TimeSpan.TicksPerSecond) return;
+            if (s.Retrying) _ = attempt.CancelAsync();
+            else if (Mode == "host")
+            {
+                // Re-evaluate the bound address without dropping healthy peers.
+                if (s.Accept is not { } accept || accept.IsCancellationRequested) return;
+                _ = accept.CancelAsync();
+            }
+            else
+            {
+                if (Math.Abs(now - Volatile.Read(ref s.LastResponse)) < 5 * TimeSpan.TicksPerSecond) return;
+                _ = attempt.CancelAsync();
+            }
+            s.LastWake = now;
+        }
+    }
+
+    void CancelSession()
+    {
+        var old = current;
+        current = null;
+        Mode = "off";
+        Code = "";
+        Status = Off;
+        old?.Stop.Cancel();
+        old?.Listener?.Stop();
+        old?.Ready.TrySetCanceled();
+    }
 
     void End(bool dispose)
     {
@@ -128,36 +255,35 @@ public sealed partial class LanSync : IDisposable
         {
             if (disposed) return;
             disposed = dispose;
-            var old = current;
-            current = null;
-            Mode = "off";
-            Code = "";
-            Status = Off;
-            old?.Stop.Cancel();
-            old?.Listener?.Stop();
-            old?.Ready.TrySetCanceled();
-            if (!dispose && File.Exists(file)) File.Delete(file);
+            CancelSession();
+            if (!dispose)
+            {
+                if (File.Exists(file)) File.Delete(file);
+                identitySaved = false;
+            }
         }
         if (!dispose) Changed?.Invoke();
     }
 
-    void Update(Session session, string status, string code = "")
+    void Update(Session session, string status, bool online = false)
     {
         lock (gate)
         {
-            if (current != session || (Status == status && Code == code)) return;
+            if (current != session || (Status == status && Code == "" && session.Online == online)) return;
             Status = status;
-            Code = code;
+            Code = "";
+            session.Online = online;
         }
         Changed?.Invoke();
     }
 
-    void Save(Session session)
+    void Save(Session session, LanSettings? replacement = null)
     {
         lock (gate)
         {
+            if (current != session) throw new OperationCanceledException();
             session.Stop.Token.ThrowIfCancellationRequested();
-            if (!session.Saved)
+            if (!session.Saved || replacement != null)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
@@ -166,11 +292,16 @@ public sealed partial class LanSync : IDisposable
                 try
                 {
                     using (var stream = new FileStream(temp, options))
-                        JsonSerializer.Serialize(stream, session.Settings, LanJson.Default.LanSettings);
+                    {
+                        JsonSerializer.Serialize(stream, replacement ?? session.Settings, LanJson.Default.LanSettings);
+                        stream.Flush(flushToDisk: true);
+                    }
                     File.Move(temp, file, true);
                 }
                 finally { File.Delete(temp); }
+                if (replacement != null) session.Settings = replacement;
                 session.Saved = true;
+                identitySaved = true;
             }
         }
     }
@@ -182,22 +313,36 @@ public sealed partial class LanSync : IDisposable
         {
             while (!ct.IsCancellationRequested)
             {
+                using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                lock (gate)
+                {
+                    if (current != session) return;
+                    session.Attempt = attempt;
+                    session.Retrying = false;
+                    session.LastResponse = DateTime.UtcNow.Ticks;
+                }
                 try
                 {
-                    if (host) await HostAsync(session, ct);
-                    else await ClientAsync(session, ct);
+                    if (host) await HostAsync(session, attempt.Token);
+                    else
+                    {
+                        Update(session, "Подключение к компьютеру…");
+                        await ClientAsync(session, attempt.Token);
+                    }
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
+                    if (attempt.IsCancellationRequested) continue;
                     var message = ex switch
                     {
+                        InvalidDataException => "Не удалось обновить записи. Проверьте свободное место и версию приложения.",
                         AuthenticationException => "Не удалось подтвердить сопряжение. Проверьте код.",
                         UnauthorizedAccessException => "Нет доступа к папке приложения.",
                         CryptographicException => "Не удалось открыть сертификат. Повторите сопряжение.",
                         _ when host => "Проверьте подключение к домашней сети.",
                         _ => "Компьютер недоступен. Проверьте Wi-Fi и код."
                     };
-                    if (!session.Saved)
+                    if (!session.Saved || (!session.Resuming && !session.Ready.Task.IsCompleted))
                     {
                         lock (gate)
                         {
@@ -211,8 +356,14 @@ public sealed partial class LanSync : IDisposable
                         Changed?.Invoke();
                         return;
                     }
+                    lock (gate) session.Retrying = true;
                     Update(session, message + " Повторная попытка…");
-                    await Task.Delay(3500, ct);
+                    try { await Task.Delay(3500, attempt.Token); }
+                    catch (OperationCanceledException) when (attempt.IsCancellationRequested) { }
+                }
+                finally
+                {
+                    lock (gate) session.Attempt = null;
                 }
             }
         }
@@ -222,7 +373,7 @@ public sealed partial class LanSync : IDisposable
 
     bool Allowed(IPAddress ip)
     {
-        if (loopback) return ip.Equals(IPAddress.Loopback);
+        if (loopback) return ip.AddressFamily == AddressFamily.InterNetwork && IPAddress.IsLoopback(ip);
         if (ip.AddressFamily != AddressFamily.InterNetwork) return false;
         var b = ip.GetAddressBytes();
         return b[0] == 10 || b[0] == 172 && b[1] is >= 16 and <= 31 ||
@@ -237,27 +388,53 @@ public sealed partial class LanSync : IDisposable
         catch (NetworkInformationException) { return false; }
     }
 
+    // Keep an old endpoint only among equally usable interfaces. A virtual adapter
+    // or self-assigned address can remain Up even after home Wi-Fi comes back.
+    internal static IPAddress SelectHostAddress(
+        IEnumerable<(IPAddress Address, bool Gateway, bool Wifi)> candidates, string preferred)
+    {
+        return candidates
+            .OrderByDescending(x => x.Address.GetAddressBytes()[0] != 169)
+            .ThenByDescending(x => x.Gateway)
+            .ThenByDescending(x => x.Address.ToString() == preferred)
+            .ThenByDescending(x => x.Wifi)
+            .Select(x => x.Address)
+            .FirstOrDefault() ?? throw new IOException("Нет локальной сети.");
+    }
+
     IPAddress HostAddress(string preferred)
     {
-        if (loopback) return IPAddress.Loopback;
-        return NetworkInterface.GetAllNetworkInterfaces()
+        if (loopback)
+        {
+            var local = loopbackAddress == null ? IPAddress.Loopback : loopbackAddress();
+            return local != null && Allowed(local) ? local : throw new IOException("Нет локальной сети.");
+        }
+        var candidates = NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == OperationalStatus.Up &&
                         n.NetworkInterfaceType is NetworkInterfaceType.Ethernet or NetworkInterfaceType.Wireless80211)
             .Select(n => (Properties: n.GetIPProperties(), Wifi: n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211))
-            .OrderByDescending(n => HasGateway(n.Properties))
-            .ThenByDescending(n => n.Wifi)
-            .SelectMany(n => n.Properties.UnicastAddresses.Select(a => a.Address))
-            .Where(Allowed)
-            .OrderByDescending(ip => ip.ToString() == preferred)
-            .FirstOrDefault() ?? throw new IOException("Нет локальной сети.");
+            .SelectMany(n => n.Properties.UnicastAddresses
+                .Where(a => Allowed(a.Address))
+                .Select(a => (a.Address, HasGateway(n.Properties), n.Wifi)));
+        return SelectHostAddress(candidates, preferred);
     }
 
     void HostStatus(Session session)
     {
         var s = session.Settings;
         var code = s.Host + ":" + s.Port + " " + string.Join("-", s.Secret.Chunk(4).Select(c => new string(c)));
-        int n = Volatile.Read(ref session.Clients);
-        Update(session, n == 0 ? "Ожидание устройств в домашней сети" : $"Подключено устройств: {n}", code);
+        if (family) code = "F1 " + code;
+        lock (gate)
+        {
+            if (current != session) return;
+            int n = Volatile.Read(ref session.Clients);
+            if (family && n > 1) n = 1;
+            var status = n == 0 ? "Ожидание устройств в домашней сети" : $"Подключено устройств: {n}";
+            if (Status == status && Code == code) return;
+            Status = status;
+            Code = code;
+        }
+        Changed?.Invoke();
     }
 
     async Task HostAsync(Session session, CancellationToken ct)
@@ -266,7 +443,7 @@ public sealed partial class LanSync : IDisposable
         var address = HostAddress(s.Host);
         var pfx = s.Certificate ?? NewCertificate(s.Secret);
         using var cert = X509CertificateLoader.LoadPkcs12(pfx, s.Secret);
-        using var listener = new TcpListener(address, s.Port);
+        var listener = new TcpListener(address, s.Port);
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var peers = new List<Task>();
         try
@@ -274,8 +451,16 @@ public sealed partial class LanSync : IDisposable
             lock (gate)
             {
                 ct.ThrowIfCancellationRequested();
+                try { listener.Start(12); }
+                catch (SocketException e) when (s.Port != 0 && e.SocketErrorCode == SocketError.AddressAlreadyInUse)
+                {
+                    // A different local program claimed the saved port while we were
+                    // offline. Keep our identity, bind a fresh port, show the new code.
+                    listener.Dispose();
+                    listener = new TcpListener(address, 0);
+                    listener.Start(12);
+                }
                 session.Listener = listener;
-                listener.Start(12);
             }
             var endpoint = (IPEndPoint)listener.LocalEndpoint;
             if (s.Host != address.ToString() || s.Port != endpoint.Port)
@@ -289,14 +474,16 @@ public sealed partial class LanSync : IDisposable
             while (!ct.IsCancellationRequested)
             {
                 using var check = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                check.CancelAfter(TimeSpan.FromSeconds(30));
+                check.CancelAfter(TimeSpan.FromSeconds(15));
                 TcpClient peer;
+                lock (gate) session.Accept = check;
                 try { peer = await listener.AcceptTcpClientAsync(check.Token); }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
-                    if (!address.Equals(HostAddress(session.Settings.Host))) throw new IOException();
+                    if (!address.Equals(HostAddress(session.Settings.Host))) return;
                     continue;
                 }
+                finally { lock (gate) session.Accept = null; }
                 peers.RemoveAll(t => t.IsCompleted);
                 if (peers.Count >= 12 || peer.Client.RemoteEndPoint is not IPEndPoint remote || !Allowed(remote.Address))
                     peer.Dispose();
@@ -308,7 +495,7 @@ public sealed partial class LanSync : IDisposable
             lock (gate)
             {
                 session.Listener = null;
-                listener.Stop();
+                listener.Dispose();
             }
             lifetime.Cancel();
             await Task.WhenAll(peers);

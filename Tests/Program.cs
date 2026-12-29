@@ -8,12 +8,15 @@ using System.Reflection;
 using System.Globalization;
 using Avalonia.Themes.Fluent;
 using Avalonia.Interactivity;
-AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).WithInterFont().SetupWithoutStarting();
+AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).WithLumenFonts().SetupWithoutStarting();
 CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("ru-RU");
-var path=Path.Combine(Directory.GetCurrentDirectory(),"../native-test-"+Guid.NewGuid().ToString("N"));
-var outdir=Path.Combine(Directory.GetCurrentDirectory(),"../native-shots");Directory.CreateDirectory(outdir);
+var path=Path.Combine(Path.GetTempPath(),"native-test-"+Guid.NewGuid().ToString("N"));
+var outdir=Environment.GetEnvironmentVariable("LUMEN_PREVIEWS")??Path.Combine(path,"screens");Directory.CreateDirectory(outdir);
 foreach(var w in new[]{1250,390,840,340}){
- var ui=new LumenView(Path.Combine(path,w.ToString()));
+ var folder=Path.Combine(path,w.ToString());
+ Directory.CreateDirectory(folder);
+ L10n.Set(folder,"ru");
+ var ui=new LumenView(folder);
  var win=new Window{Width=w,Height=w<600?844:815,Content=ui};win.Show();
  void Draw(string label){
     Dispatcher.UIThread.RunJobs();win.UpdateLayout();
@@ -23,7 +26,7 @@ foreach(var w in new[]{1250,390,840,340}){
  }
  void Run(string method,params object?[] args)=>typeof(LumenView).GetMethod(method,BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(ui,args);
  Draw("home");
- for(int n=1;n<7;n++){Run("Go",n); Draw("screen"+n);}
+ for(int n=1;n<8;n++){Run("Go",n); Draw("screen"+n);}
  Run("Pairing"); Draw("pair");
  Run("Go",0);
  foreach(string k in new[]{"subs","tx","tasks"}){
@@ -38,6 +41,75 @@ foreach(var w in new[]{1250,390,840,340}){
  }
  var db=new Ledger(Path.Combine(path,w.ToString()));
  foreach(var name in new[]{"Тестовая покупка","Перезвонить","Подписка для теста"})if(!db.Entries.Any(e=>e.Name==name))throw new Exception("Missing "+name);
+ string before=db.Snapshot();
+ if(w==390){
+    Alerts.Schedule=(_,_)=>Task.FromResult(Alerts.Status(1));
+    Run("ChangeAlerts");
+    if(!File.Exists(Path.Combine(folder,"alerts.enabled")))throw new Exception("Notification enable failed");
+    Alerts.Schedule=(_,_)=>Task.FromResult(new ScheduleResult(false,"Denied"));
+    Run("ChangeAlerts");
+    if(!File.Exists(Path.Combine(folder,"alerts.enabled")))throw new Exception("Failed cancellation hid active reminders");
+    Run("OnActivated",null,null);
+    if(File.Exists(Path.Combine(folder,"alerts.enabled")))throw new Exception("Revoked permission was ignored");
+    Alerts.Schedule=null;
+    Dispatcher.UIThread.RunJobs();
+ }
+ if(w is 390 or 340 or 1250){
+   int index=0;
+   foreach(string lang in L10n.Codes){
+     Run("Go",6);
+     Dispatcher.UIThread.RunJobs();win.UpdateLayout();
+     var picker=ui.GetVisualDescendants().OfType<ComboBox>().Single(b=>b.Name=="AppLanguage");
+     picker.SelectedIndex=index++;
+     Draw(lang+"-settings");
+     if(L10n.Code!=lang||File.ReadAllText(Path.Combine(folder,"language.txt"))!=lang)
+        throw new Exception("Language selection "+lang);
+     var amountParser=typeof(LumenView).GetMethod("TryAmount",BindingFlags.Static|BindingFlags.NonPublic)!;
+     var localizedValue=lang switch{"ru"=>"1\u202F234,56","es"=>"1.234,56",_=>"1,234.56"};
+     object?[] values=[localizedValue,null];
+     if(!(bool)amountParser.Invoke(null,values)!||(decimal)values[1]!!=1234.56m)throw new Exception("Amount parsing "+lang);
+     var localized=Alerts.Plan([new Entry{Kind="subs",Name="Personal",Active=true,Action="renew",Date=DateTime.Today.AddDays(10).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)}]);
+     if(localized.Length!=2||localized[0].Title!=L10n.Tr("Продлить подписку")||!localized[0].Body.Contains("Personal"))throw new Exception("Notification locale "+lang);
+     if(L10n.LocalStatus("Подключено устройств: 2")!=L10n.Fmt("Подключено устройств: {0}",2))throw new Exception("Pairing status");
+     for(int n=0;n<8;n++){
+         Run("Go",n); Draw(lang+"-"+n);
+         var texts=ui.GetVisualDescendants().OfType<TextBlock>().Where(t=>t.IsEffectivelyVisible).Select(t=>t.Text??"").ToList();
+         if(lang!="ru"){
+           var leftovers=texts.Where(v=>v.Any(c=>c>='А'&&c<='я')&&v is not ("П" or "Перезвонить" or "Тестовая покупка" or "Подписка для теста" or "Русский")).Distinct().ToList();
+           if(leftovers.Count>0)throw new Exception("Untranslated UI "+lang+" "+n+": "+string.Join(" | ",leftovers.Take(8)));
+         }
+     }
+     Run("Pairing"); Draw(lang+"-pairing");
+     Run("Go",0);
+     foreach(var kind in new[]{"subs","tx","tasks"}){
+         Run("Edit",kind,null,null); Draw(lang+"-"+kind); Run("HideModal");
+     }
+     Run("Go",7);
+     var hub=(FamilyHub)typeof(LumenView).GetField("family",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(ui)!;
+     hub.Create();Draw(lang+"-organiser");
+     var subscription=db.Entries.Single(e=>e.Name=="Подписка для теста");
+     if(hub.Board!.IsShared(subscription.Id))throw new Exception("Opt in must be explicit");
+     Run("SelectShares"); Draw(lang+"-select");
+     var consent=ui.GetVisualDescendants().OfType<CheckBox>().Last(c=>c.IsEffectivelyVisible);
+     consent.IsChecked=true;Run("HideModal");Draw(lang+"-shared");
+     if(!hub.Board.IsShared(subscription.Id))throw new Exception("Share toggle");
+     Run("Invite");Draw(lang+"-invite");Run("HideModal");
+     hub.Leave();hub.Create();
+     if(hub.Board!.IsShared(subscription.Id))throw new Exception("New family inherited sharing");
+     hub.Leave();Run("Go",0);
+     if(lang!="ru"){
+       var renamed=db.Entries.First(e=>e.Name=="Тестовая покупка");
+       Run("Edit","tx",renamed,null); Draw(lang+"-preserve");
+       if(!ui.GetVisualDescendants().OfType<TextBox>().Any(t=>t.Text=="Тестовая покупка"))
+           throw new Exception("Customized name was translated by mistake");
+       Run("HideModal");
+     }
+     if(new Ledger(folder).Snapshot()!=before)throw new Exception("Translations changed the ledger");
+     L10n.Initialize(folder);
+     if(L10n.Code!=lang)throw new Exception("Restart in "+lang);
+     Console.WriteLine("OK lang "+lang+" at "+w);
+   }
+ }
  Console.WriteLine("OK "+w);
  ui.CloseApp();win.Close();
 }

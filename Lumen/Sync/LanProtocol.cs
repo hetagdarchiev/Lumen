@@ -38,10 +38,11 @@ public sealed partial class LanSync
 
     // Both endpoints prove possession of the pairing secret. Include the TLS leaf
     // certificate and fresh challenges in both role-specific authenticators.
-    static byte[] Proof(string secret, bool server, byte[] pin, byte[] clientNonce, byte[] hostNonce)
+    byte[] Proof(string secret, bool server, byte[] pin, byte[] clientNonce, byte[] hostNonce)
     {
         using var mac = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, Encoding.ASCII.GetBytes(secret));
-        mac.AppendData(server ? "Lumen/1 host"u8 : "Lumen/1 client"u8);
+        if (family) mac.AppendData(server ? "Lumen/F1 host"u8 : "Lumen/F1 client"u8);
+        else mac.AppendData(server ? "Lumen/1 host"u8 : "Lumen/1 client"u8);
         mac.AppendData(pin);
         mac.AppendData(clientNonce);
         mac.AppendData(hostNonce);
@@ -54,7 +55,7 @@ public sealed partial class LanSync
             throw new AuthenticationException();
     }
 
-    static async Task AuthenticatePeer(SslStream tls, byte[] pin, string secret, bool isHost, CancellationToken ct)
+    async Task AuthenticatePeer(SslStream tls, byte[] pin, string secret, bool isHost, CancellationToken ct)
     {
         if (tls.SslProtocol is not (SslProtocols.Tls12 or SslProtocols.Tls13)) throw new AuthenticationException();
         var peerProof = new byte[32];
@@ -88,6 +89,7 @@ public sealed partial class LanSync
     {
         var s = session.Settings;
         using var tcp = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
+        using var close = ct.Register(tcp.Dispose);
         using var connect = Deadline(ct, 10);
         await tcp.ConnectAsync(IPAddress.Parse(s.Host), s.Port, connect.Token);
         using var tls = new SslStream(tcp.GetStream(), false, (_, cert, _, errors) =>
@@ -105,10 +107,15 @@ public sealed partial class LanSync
         if (s.Pin != null) Verify(pin, s.Pin);
         await AuthenticatePeer(tls, pin, s.Secret, false, connect.Token);
         session.Settings = s with { Pin = pin };
-        Save(session);
-        Update(session, "Подключено к компьютеру");
-        session.Ready.TrySetResult();
-        await ExchangeAsync(tls, false, ct);
+        if (family) await ProveDeviceAsync(tls, session, pin, connect.Token);
+        await ExchangeAsync(tls, false, ct, session, () =>
+        {
+            // A successful handshake alone says nothing about whether the two
+            // ledgers are compatible or either device can persist the changes.
+            Save(session);
+            Update(session, "Подключено к компьютеру", online: true);
+            session.Ready.TrySetResult();
+        });
     }
 
     async Task ServeAsync(Session session, TcpClient peer, X509Certificate2 certificate, CancellationToken ct)
@@ -117,6 +124,7 @@ public sealed partial class LanSync
         using (peer)
         try
         {
+            using var close = ct.Register(peer.Dispose);
             peer.NoDelay = true;
             using var tls = new SslStream(peer.GetStream());
             using var connect = Deadline(ct, 10);
@@ -124,16 +132,21 @@ public sealed partial class LanSync
             {
                 ServerCertificate = certificate, AllowRenegotiation = false
             }, connect.Token);
-            await AuthenticatePeer(tls, certificate.GetCertHash(HashAlgorithmName.SHA256),
-                                   session.Settings.Secret, true, connect.Token);
-            Interlocked.Increment(ref session.Clients);
-            joined = true;
-            HostStatus(session);
-            await ExchangeAsync(tls, true, ct);
+            byte[] pin = certificate.GetCertHash(HashAlgorithmName.SHA256);
+            await AuthenticatePeer(tls, pin, session.Settings.Secret, true, connect.Token);
+            if (family) await AdmitDeviceAsync(tls, session, peer, pin, connect.Token);
+            await ExchangeAsync(tls, true, ct, session, () =>
+            {
+                Interlocked.Increment(ref session.Clients);
+                joined = true;
+                HostStatus(session);
+            }, peer);
         }
         catch (Exception) { /* A closed or invalid peer cannot terminate the listener. */ }
         finally
         {
+            if (family)
+                lock (gate) if (session.FamilyPeer == peer) session.FamilyPeer = null;
             if (joined)
             {
                 Interlocked.Decrement(ref session.Clients);
@@ -143,31 +156,58 @@ public sealed partial class LanSync
     }
 
     // Empty frame = heartbeat. A new connection always sends a complete snapshot.
-    async Task ExchangeAsync(SslStream tls, bool host, CancellationToken ct)
+    async Task ExchangeAsync(SslStream tls, bool host, CancellationToken ct, Session session, Action ready,
+                             TcpClient? peer = null)
     {
         var header = new byte[4];
         string? previous = null;
         while (!ct.IsCancellationRequested)
         {
             using var round = Deadline(ct, 35);
-            if (host) await ReadAsync(tls, header, round.Token);
+            if (host)
+            {
+                try { await ReadAsync(tls, header, round.Token, session, peer); }
+                catch (InvalidDataException)
+                {
+                    // Report a rejected snapshot without exposing error details.
+                    // Older peers already reject negative frame sizes and close.
+                    BinaryPrimitives.WriteInt32BigEndian(header, -1);
+                    await tls.WriteAsync(header, round.Token);
+                    throw;
+                }
+            }
             ct.ThrowIfCancellationRequested();
+            CheckActive(session, peer, ct);
             var json = snapshot();
+            CheckActive(session, peer, ct);
             int length = previous == json ? 0 : Utf8.GetByteCount(json);
             if (length > MaxFrame) throw new InvalidDataException();
             BinaryPrimitives.WriteInt32BigEndian(header, length);
             await tls.WriteAsync(header, round.Token);
             if (length != 0) await tls.WriteAsync(Utf8.GetBytes(json), round.Token);
+            if (!host) await ReadAsync(tls, header, round.Token, session, peer);
+            ct.ThrowIfCancellationRequested();
+            if (previous == null) ready();
             previous = json;
             if (!host)
             {
-                await ReadAsync(tls, header, round.Token);
+                Volatile.Write(ref session.LastResponse, DateTime.UtcNow.Ticks);
                 await Task.Delay(1300, ct);
             }
         }
     }
 
-    async Task ReadAsync(SslStream tls, byte[] header, CancellationToken ct)
+    void CheckActive(Session session, TcpClient? peer, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            if (current != session || family && (session.Settings.DeviceKey == null || session.FamilyPeer != peer))
+                throw new OperationCanceledException(ct);
+        }
+    }
+
+    async Task ReadAsync(SslStream tls, byte[] header, CancellationToken ct, Session session, TcpClient? peer)
     {
         await tls.ReadExactlyAsync(header, ct);
         int size = BinaryPrimitives.ReadInt32BigEndian(header);
@@ -175,7 +215,12 @@ public sealed partial class LanSync
         if (size is < 0 or > MaxFrame) throw new InvalidDataException();
         var bytes = GC.AllocateUninitializedArray<byte>(size);
         await tls.ReadExactlyAsync(bytes, ct);
-        ct.ThrowIfCancellationRequested();
-        await receive(Utf8.GetString(bytes)).WaitAsync(ct);
+        var message = Utf8.GetString(bytes);
+        CheckActive(session, peer, ct);
+        try { await receive(message).WaitAsync(ct); }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            throw new InvalidDataException("Unable to apply sync snapshot.", ex);
+        }
     }
 }

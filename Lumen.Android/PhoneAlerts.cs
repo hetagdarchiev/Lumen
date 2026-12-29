@@ -1,3 +1,4 @@
+using static Lumen.L10n;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -23,7 +24,7 @@ public sealed partial class MainActivity
         }
     }
 
-    async Task<string> ScheduleAsync(List<Entry> items, bool ask)
+    async Task<ScheduleResult> ScheduleAsync(List<Entry> items, bool ask)
     {
         try
         {
@@ -39,7 +40,7 @@ public sealed partial class MainActivity
             }
             return AlertReceiver.Update(this, items, ask);
         }
-        catch { return "Не удалось запланировать напоминания. Проверьте настройки Android."; }
+        catch { return Tr("Не удалось запланировать напоминания. Проверьте настройки Android."); }
     }
 }
 
@@ -64,7 +65,7 @@ public sealed class AlertReceiver : BroadcastReceiver
             Alarms(ctx).SetAndAllowWhileIdle(AlarmType.RtcWakeup, new DateTimeOffset(time).ToUnixTimeMilliseconds(), AlarmIntent(ctx, i));
     }
 
-    internal static string Update(Context ctx, List<Entry> items, bool ask)
+    internal static ScheduleResult Update(Context ctx, List<Entry> items, bool ask)
     {
         var store = Store(ctx);
         var nm = Notifications(ctx);
@@ -76,15 +77,15 @@ public sealed class AlertReceiver : BroadcastReceiver
         {
             edit.Apply();
             nm.CancelAll();
-            return "Напоминания отключены.";
+            return new ScheduleResult(true,Tr("Напоминания отключены."));
         }
         if (OperatingSystem.IsAndroidVersionAtLeast(26))
-            nm.CreateNotificationChannel(new NotificationChannel(Channel,"Подписки", NotificationImportance.Default));
+            nm.CreateNotificationChannel(new NotificationChannel(Channel,Tr("Подписки"), NotificationImportance.Default));
         if ((OperatingSystem.IsAndroidVersionAtLeast(24) && !nm.AreNotificationsEnabled()) ||
             (OperatingSystem.IsAndroidVersionAtLeast(26) && nm.GetNotificationChannel(Channel)?.Importance == NotificationImportance.None))
         {
             edit.Apply();
-            return "Разрешите уведомления для Люмена в настройках Android.";
+            return Tr("Разрешите уведомления для Люмена в настройках Android.");
         }
         var plan = Alerts.Plan(items);
         edit.PutInt("count",plan.Length);
@@ -119,8 +120,8 @@ public sealed class AlertReceiver : BroadcastReceiver
         using var builder = OperatingSystem.IsAndroidVersionAtLeast(26)
             ? new Notification.Builder(context,Channel) : new Notification.Builder(context);
         builder.SetSmallIcon(Resource.Drawable.remind)
-            .SetContentTitle(store.GetString("title"+i, "Подписки"))
-            .SetContentText(store.GetString("body"+i, "Проверьте подписки"))
+            .SetContentTitle(store.GetString("title"+i, Tr("Подписки")))
+            .SetContentText(store.GetString("body"+i, Tr("Проверьте подписки")))
             .SetVisibility(NotificationVisibility.Private)
             .SetAutoCancel(true)
             .SetContentIntent(tap);

@@ -1,0 +1,212 @@
+using static Lumen.L10n;
+namespace Lumen;
+
+public sealed partial class LumenView
+{
+    readonly FamilyHub family;
+    FamilyHub.Member? openInvitation;
+    FamilyItem? editingShared;
+    string displayedCode="";
+    bool phone => OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+    string FamilySummary() => !family.Active ? Tr("Открыть доступ к выбранным подпискам") :
+        family.Host ? Fmt("На связи · {0}",family.Members.Count(x=>x.Link.Connected)) :
+        family.Members.FirstOrDefault()?.Link.Connected==true ? Tr("Семья на связи") : Tr("Ожидание подключения к семье");
+
+    void FamilyChanged() => Dispatcher.UIThread.Post(()=>{
+        if(closed)return;
+        if(editingShared is {} open && shade.IsVisible){
+            var latest=family.Board?.Others.FirstOrDefault(x=>x.Owner==open.Owner&&x.Value.Id==open.Value.Id);
+            if(latest==null){HideModal();Alert(Tr("Подписка больше недоступна."));}
+            else if(latest.Revision!=open.Revision){HideModal();Alert(Tr("Не удалось изменить подписку. Откройте её заново."));}
+        }
+        if(openInvitation is {} current && shade.IsVisible){
+            if(!family.Members.Contains(current))HideModal();
+            else if(displayedCode!=current.Link.Code+current.Link.Bound)Invitation(current);
+        }
+        Refresh();NotifyDue();
+    });
+    Control FamilyPanel() => MenuItem("Layers",Tr("Семья"),FamilySummary(),()=>Go(7));
+
+    Control FamilyPage()
+    {
+        var main=Col(14);
+        var backButton=Link("‹ "+Tr("Подписки"),()=>Go(2));
+        backButton.HorizontalAlignment=H.Left;
+        main.Children.Add(backButton);
+        if(!family.Active || family.Busy && !family.Host)
+        {
+            var intro=Col(12,Heading(Tr("Семейные подписки")),
+                T(Tr("Семья видит и меняет только те подписки, которыми вы поделились. Остальные записи остаются личными."),15,ink,450,true),
+                T(Tr("Откройте Люмен на компьютере организатора и на телефонах в одной домашней сети. Для каждого участника нужен отдельный код."),14,muted,450,true));
+            if(!phone)intro.Children.Add(Primary(Tr("Создать семью"),()=>{family.Create();Refresh(true);},"Plus"));
+            if(family.Busy)intro.Children.Add(T(Tr("Подключаемся…"),15,accent));
+            main.Children.Add(Card(intro));
+            if(!family.Busy)main.Children.Add(Card(JoinForm(false)));
+            return main;
+        }
+
+        var board=family.Board!;
+        var own=subs.Where(x=>!Book.IsExample(x.Id)&&board.IsShared(x.Id)).ToList();
+        var other=board.Others;
+        var shared=Col(10,Heading(Tr("Общие подписки"),T((own.Count+other.Count).ToString(),15,accent,610)),
+            T(Tr("Чужие подписки видны, пока вы и их владелец на связи. Они не входят в ваши расходы."),13,muted,450,true));
+        if(own.Count+other.Count==0)
+            shared.Children.Add(T(Tr("Пока никто не поделился подпиской"),14,muted,450,true));
+        foreach(var entry in own){
+            shared.Children.Add(Rule());
+            shared.Children.Add(SharedLine(entry,Tr("Моя подписка"),prefs.Currency,()=>Edit("subs",entry)));
+        }
+        foreach(var item in other){
+            shared.Children.Add(Rule());
+            shared.Children.Add(SharedLine(item.Value,Person(item),item.Currency,()=>EditShared(item)));
+        }
+        shared.Children.Add(Soft(Tr("Выбрать подписки"),SelectShares));
+
+        var participants=Col(11,Heading(family.Host?Tr("Участники"):Tr("Подключение")),T(FamilySummary(),14,accent,570,true));
+        if(family.Host){
+            foreach(var m in family.Members){
+                string status=m.Link.Connected?Tr("На связи"):m.Link.Bound?Tr("Не в сети"):m.Link.Code==""?LocalStatus(m.Link.Status):Tr("Ожидает приглашения");
+                participants.Children.Add(MenuItem("UserRound",m.Name,status,()=>Invitation(m)));
+            }
+            participants.Children.Add(Primary(Tr("Пригласить участника"),Invite,"Plus"));
+        }else if(family.Members.FirstOrDefault() is {} link){
+            if(!link.Link.Connected){
+                participants.Children.Add(T(LocalStatus(link.Link.Status),13,muted,450,true));
+                participants.Children.Add(Soft(Tr("Обновить адрес ПК"),()=>Modal(Tr("Подключение"),JoinForm(true))));
+            }
+        }
+        participants.Children.Add(T(Tr("В одной сети доступ есть только у приглашённых устройств. Не передавайте код личной синхронизации членам семьи."),13,muted,450,true));
+        var leave=family.Host?Tr("Распустить семью"):Tr("Выйти из семьи");
+        participants.Children.Add(Link(leave,()=>Ask(leave+"?",Tr("Семейный доступ прекратится. Личные подписки сохранятся. Для повторного входа потребуется новое приглашение."),leave,()=>{family.Leave();HideModal();})));
+        var sharedCard=Card(shared);
+        var peopleCard=Card(participants);
+        peopleCard.VerticalAlignment=sharedCard.VerticalAlignment=V.Top;
+        main.Children.Add(mobile?Col(14,sharedCard,peopleCard):Across("1.2*,18,*",sharedCard,Gap(),peopleCard));
+        return main;
+    }
+
+    Control JoinForm(bool update)
+    {
+        var input=Input("","F1 192.168.…",180);input.Name="FamilyCode";
+        input.TextWrapping=TextWrapping.Wrap;
+        async void Join()
+        {
+            if(family.Busy)return;
+            string code=(input.Text??"").Trim();
+            if(!code.StartsWith("F1 ",StringComparison.OrdinalIgnoreCase)){
+                Alert(Tr("Нужен семейный код с пометкой F1. Личный код здесь не подходит."));return;
+            }
+            try{
+                await family.JoinAsync("F1 "+code[3..]);
+                if(closed)return;
+                HideModal();Refresh(true);Alert(Tr("Семья на связи"));
+            }catch(Exception e){if(!closed){Alert(Tr(e.Message),5200);Refresh();}}
+        }
+        return Col(10,Field(update?Tr("Новый адрес с прежним кодом"):Tr("Код приглашения от организатора"),input),
+            T(Tr("Скопируйте текст из QR-кода или введите всю строку, начиная с F1."),13,muted,450,true),
+            Primary(Tr("Подключиться"),Join,"Wifi"));
+    }
+
+    void Invite()
+    {
+        var name=Input("",Tr("Имя участника"),40);name.Name="MemberName";
+        var hint=T(Tr("Это имя увидят остальные участники. Приглашение привязывается к первому подключённому устройству."),14,muted,450,true);
+        async void Add()
+        {
+            if(family.Busy)return;
+            string value=name.Text??"";
+            if(string.IsNullOrWhiteSpace(value)){Alert(Tr("Укажите имя участника"));return;}
+            try{
+                var seat=await family.InviteAsync(value);
+                if(!closed&&shade.IsVisible)Invitation(seat);
+            }catch(Exception ex){if(!closed)Alert(Tr(ex.Message),5000);}
+        }
+        Modal(Tr("Пригласить участника"),Col(14,hint,name,Primary(Tr("Получить код"),Add,"Plus")));
+    }
+
+    void Invitation(FamilyHub.Member member)
+    {
+        var link=member.Link;
+        var code=link.Code;
+        var panel=Col(12,T(member.Name,18,ink,620,true),T(link.Bound?
+            Tr("Приглашение уже использовано. Этой строкой можно обновить адрес только на привязанном устройстве."):
+            Tr("Передайте код только этому участнику. На его телефоне откройте «Подписки» → «Семья»."),14,muted,450,true));
+        if(code.Length>0){
+            if(App.QrCode!=null){
+                using var buffer=new MemoryStream(App.QrCode(code));
+                panel.Children.Add(Center(new Image{Source=new Bitmap(buffer),Width=201,Height=201}));
+            }
+            var value=Input(code);value.IsReadOnly=true;value.TextWrapping=TextWrapping.Wrap;
+            panel.Children.Add(value);
+            async void Copy(){
+                try{
+                    if(TopLevel.GetTopLevel(this)?.Clipboard is not {} clipboard)throw new IOException();
+                    await clipboard.SetTextAsync(code);Alert(Tr("Код скопирован"));
+                }catch{Alert(Tr("Выделите код и скопируйте вручную"));}
+            }
+            panel.Children.Add(Soft(Tr("Скопировать код"),Copy));
+        }else panel.Children.Add(T(LocalStatus(link.Status),14,muted,420,true));
+        panel.Children.Add(Link(Tr("Отозвать доступ"),()=>Ask(Tr("Отозвать доступ?"),
+            Fmt("Участник «{0}» потеряет доступ к семье. Старый код перестанет работать.",member.Name),
+            Tr("Отключить"),()=>family.Revoke(member))));
+        Modal(Tr("Приглашение"),panel);
+        openInvitation=member;displayedCode=code+link.Bound;
+    }
+    void SelectShares(){
+        var available=subs.Where(s=>!Book.IsExample(s.Id)).ToList();
+        var panel=Col(8,T(Tr("Только отмеченные подписки доступны семье для просмотра и редактирования. Чтобы скрыть подписку, снимите отметку."),14,muted,450,true));
+        if(available.Count==0)panel.Children.Add(T(Tr("Сначала добавьте собственную подписку"),14,ink,470,true));
+        if(family.Board is not {} board)return;
+        foreach(var e in available){
+            var box=Toggle(EntryName(e),board.IsShared(e.Id));
+            box.Content=T(EntryName(e),15,ink,550,true);
+            box.IsCheckedChanged+=(_,_)=>{
+                try{
+                    if(board!=family.Board)return;
+                    board.Share(e.Id,box.IsChecked==true);
+                    Refresh();
+                }catch(Exception ex){Alert(Tr(ex.Message));SelectShares();}
+            };
+            panel.Children.Add(Across("*,Auto",box,T(Money(e.Amount),14,muted)));
+        }
+        panel.Children.Add(Primary(Tr("Готово"),()=>{HideModal();Refresh();},"Check"));
+        Modal(Tr("Выбрать подписки"),panel);
+    }
+    string Person(FamilyItem item)=>item.Owner==FamilyHub.Organiser?Tr("Организатор"):item.OwnerName;
+    Control SharedLine(Entry sub,string owner,string unit,Action open)
+    {
+        string money=prefs.Privacy?"•••••":sub.Amount.ToString("#,##0.##",Locale)+" "+unit;
+        var line1=Across("*,Auto",T(sub.Name,15,ink,600,true),T(money,14,ink,580));
+        var line2=Across("*,Auto",T(owner,13,accent),T((sub.Active?DateText(Date(sub)):Tr("Неактивна"))+" · "+Unit(sub),12,muted));
+        var button=Tap(Col(6,line1,line2),open,null,0,1);
+        button.Padding=new(1,11);button.MinHeight=59;return button;
+    }
+
+    void EditShared(FamilyItem original)
+    {
+        var board=family.Board;
+        if(board==null)return;
+        var sub=original.Value.Copy();
+        var name=Input(sub.Name);
+        var amount=Input(sub.Amount.ToString("0.##",Locale),"",18);
+        var dates=new CalendarDatePicker{SelectedDate=Date(sub),HorizontalAlignment=H.Stretch,DisplayDateStart=new DateTime(1900,1,1),
+            DisplayDateEnd=new DateTime(9998,12,31),MinWidth=0,MinHeight=43,Foreground=B(ink),Background=B(field)};
+        string[] cycles=["month","quarter","year","week"];
+        var period=Select([Tr("Месяц"),Tr("Квартал"),Tr("Год"),Tr("Неделя")],Array.IndexOf(cycles,sub.Period));
+        var active=Toggle(Tr("Подписка активна"),sub.Active);
+        void Send(){
+            if(family.Board!=board){Alert(Tr("Подписка больше недоступна."));return;}
+            if(dates.SelectedDate is not {} date){Alert(Tr("Выберите дату"));return;}
+            if(!TryAmount(amount.Text,out decimal price)||price<=0){Alert(Tr("Введите сумму больше нуля"));return;}
+            sub.Name=name.Text?.Trim()??"";sub.Date=Iso(date);sub.Amount=price;
+            sub.Active=active.IsChecked==true;sub.Period=cycles[period.SelectedIndex];sub.Validate();
+            board.Edit(original,sub);HideModal();Alert(Tr("Изменения отправлены владельцу"));
+        }
+        Modal(Tr("Общая подписка"),Col(13,T(Person(original),14,accent,580),
+            Field(Tr("Сервис"),name),Equal(9,Field(Tr("Сумма, ")+original.Currency,amount),Field(Tr("Период"),period)),
+            Field(Tr("Срок окончания"),dates),active,
+            T(Tr("Правки увидят все участники. Личные напоминания владельца сохранятся."),13,muted,450,true),
+            Primary(Tr("Сохранить"),Send,"Check")));
+        editingShared=original;
+    }
+}

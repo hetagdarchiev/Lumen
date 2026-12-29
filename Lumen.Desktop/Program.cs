@@ -7,7 +7,7 @@ internal static class Program
     {
         try {
             App.QrCode=s=>QRCoder.PngByteQRCodeHelper.GetQRCode(s,QRCoder.QRCodeGenerator.ECCLevel.M,7);
-            AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().StartWithClassicDesktopLifetime(args); }
+            AppBuilder.Configure<App>().UsePlatformDetect().WithLumenFonts().StartWithClassicDesktopLifetime(args); }
         catch(Exception ex)
         {
             var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Lumen");

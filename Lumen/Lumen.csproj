@@ -6,10 +6,16 @@
   <LangVersion>13</LangVersion>
   <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
  </PropertyGroup>
+ <PropertyGroup Condition="'$(LumenAndroid)' == 'true'">
+  <IntermediateOutputPath>obj/$(Configuration)/android-shared/</IntermediateOutputPath>
+  <OutputPath>bin/$(Configuration)/android-shared/</OutputPath>
+ </PropertyGroup>
  <ItemGroup>
   <PackageReference Include="Avalonia" Version="11.3.8" />
   <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.8" />
   <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.8" />
   <AvaloniaResource Include="Assets\**" />
+  <AvaloniaResource Remove="Assets/Fonts/*.otf" Condition="'$(LumenAndroid)' == 'true'" />
+  <EmbeddedResource Include="Localization/*.json" LogicalName="Lumen.strings.%(Filename).json" WithCulture="false" />
  </ItemGroup>
 </Project>

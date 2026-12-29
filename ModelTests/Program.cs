@@ -152,6 +152,123 @@ try
         Reject(()=>imported.Import(bad),"invalid backup rejected");
     Check(imported.Snapshot()==before, "invalid imports leave state unchanged");
 
+    // A form can stay open while a remote device changes or removes its source.
+    var editDir = Folder();
+    var editor = new Ledger(editDir);
+    editor.ClearExamples();
+    var peer = new Ledger(Folder());
+    var task = new Entry { Kind = "tasks", Name = "Встреча", Time = "10:00" };
+    editor.SaveEdit(task, null);
+    peer.Merge(editor.Snapshot());
+    var rescheduled = task.Copy();
+    rescheduled.Time = "11:00";
+    peer.SaveEdit(rescheduled, task);
+    editor.Merge(peer.Snapshot());
+    string afterSync = editor.Snapshot();
+    var checkedTask = task.Copy();
+    checkedTask.Done = true;
+    Reject(() => editor.SaveEdit(checkedTask, task), "stale checkbox preserves remote task changes");
+    Reject(() => editor.DeleteEdit(task), "stale deletion preserves remote changes");
+    Reject(() => editor.SaveEdit(task, null), "insert cannot replace an existing ID");
+    var wrongId = rescheduled.Copy();
+    wrongId.Id = "different-id";
+    Reject(() => editor.SaveEdit(wrongId, rescheduled), "editing cannot change the record ID");
+    Check(editor.Snapshot() == afterSync && new Ledger(editDir).Snapshot() == afterSync,
+        "conflicts leave memory and disk unchanged");
+    peer.DeleteEdit(rescheduled);
+    editor.Merge(peer.Snapshot());
+    Reject(() => editor.SaveEdit(checkedTask, rescheduled), "stale form cannot revive deleted task");
+    Reject(() => editor.DeleteEdit(rescheduled), "stale deletion detects removed task");
+
+    var service = new Entry { Kind = "subs", Name = "Музыка", Amount = 499.99m, Date = "2024-01-31" };
+    editor.SaveEdit(service, null);
+    peer.Merge(editor.Snapshot());
+    var newPrice = service.Copy();
+    newPrice.Amount = 250m;
+    peer.SaveEdit(newPrice, service);
+    editor.Merge(peer.Snapshot());
+    afterSync = editor.Snapshot();
+    Reject(() => editor.Renew(service, true), "old price cannot create a stale payment");
+    var invalid = newPrice.Copy();
+    invalid.Amount = 0;
+    Reject(() => editor.SaveEdit(invalid, newPrice), "invalid change rejected");
+    Reject(() => editor.Renew(invalid, true), "invalid subscription cannot create a payment");
+    Check(editor.Snapshot() == afterSync && new Ledger(editDir).Snapshot() == afterSync,
+        "failed renewal preserves both subscription and expenses");
+    var firstDay = Entry.Iso(DateTime.Today);
+    int collisions = 0;
+    Parallel.For(0, 2, _ =>
+    {
+        try { editor.Renew(newPrice, true); }
+        catch (InvalidDataException) { Interlocked.Increment(ref collisions); }
+    });
+    var advanced = editor.Entries.Single(e => e.Kind == "subs");
+    var charge = editor.Entries.Single(e => e.Kind == "tx");
+    Check(collisions == 1 && advanced.Id == service.Id && advanced.Date == "2024-02-29" &&
+        advanced.Action == "renew" && advanced.Anchor == 31 && charge.Type == "out" &&
+        charge.Category == "Подписки" && charge.Amount == 250m && charge.Name == service.Name &&
+        !Book.IsExample(charge.Id) && (charge.Date == firstDay || charge.Date == Entry.Iso(DateTime.Today)),
+        "two simultaneous confirmations advance once and create exactly one expense");
+    Check(editor.Snapshot() == new Ledger(editDir).Snapshot(), "payment and renewal persist together");
+    Same(editor, peer, "peer receives renewal and payment together");
+    editor.Renew(advanced, false);
+    Check(editor.Entries.Count == 2 && editor.Entries.Single(e => e.Kind == "subs").Date == "2024-03-31",
+        "renew without recording an additional expense");
+    Reject(() => editor.Renew(charge, true), "transaction cannot be renewed");
+
+    // Both clients confirm the same payment before they can exchange snapshots.
+    var phoneDir = Folder();
+    var phone = new Ledger(phoneDir);
+    var desktop = new Ledger(Folder());
+    phone.ClearExamples();
+    var plan = new Entry { Id = new string('s', 128), Kind = "subs", Name = "Видео", Amount = 300m, Date = "2024-01-31" };
+    phone.SaveEdit(plan, null);
+    desktop.Merge(phone.Snapshot());
+    var initialPlan = phone.Snapshot();
+    string firstExpense = "";
+    foreach (var nextDate in new[] { "2024-02-29", "2024-03-31" })
+    {
+        phone.Renew(phone.Entries.Single(e => e.Kind == "subs"), true);
+        desktop.Renew(desktop.Entries.Single(e => e.Kind == "subs"), true);
+        var paymentId = phone.Entries.Single(e => e.Kind == "tx" && e.Id != firstExpense).Id;
+        Check(Entry.ValidId(paymentId) && !Book.IsExample(paymentId) && desktop.Entries.Any(e => e.Id == paymentId),
+            "independent offline payments share a valid ID for term ending " + nextDate);
+        Same(phone, desktop, "offline renewals converge");
+        int expectedCount = firstExpense == "" ? 1 : 2;
+        var payments = phone.Entries.Where(e => e.Kind == "tx").ToList();
+        Check(payments.Count == expectedCount && payments.Sum(e => e.Amount) == plan.Amount * expectedCount &&
+              phone.Entries.Single(e => e.Id == plan.Id).Date == nextDate,
+            "one expense per term after offline merge, through " + nextDate);
+        firstExpense = firstExpense == "" ? paymentId : firstExpense;
+        phone = new Ledger(phoneDir);
+    }
+    var otherPlan = plan.Copy();
+    otherPlan.Id = "another-plan";
+    phone.SaveEdit(otherPlan, null);
+    phone.Renew(otherPlan, true);
+    Check(phone.Entries.Count(e => e.Kind == "tx") == 3, "different subscriptions can share a due date");
+
+    var collision = new Ledger(Folder());
+    collision.Merge(initialPlan);
+    collision.SaveEdit(new Entry { Id = firstExpense, Name = "Независимая запись", Amount = 200m }, null);
+    var collisionSnapshot = collision.Snapshot();
+    Reject(() => collision.Renew(plan, true), "existing unrelated payment ID is protected");
+    Check(collision.Snapshot() == collisionSnapshot, "ID collision preserves original transaction and subscription");
+    collision.Delete(firstExpense);
+    collisionSnapshot = collision.Snapshot();
+    Reject(() => collision.Renew(plan, true), "deleted renewal expense cannot be revived");
+    Check(collision.Snapshot() == collisionSnapshot, "deleted expense collision leaves subscription unchanged");
+
+    foreach (string period in new[] { "week", "month", "quarter", "year" })
+    {
+        var terminal = new Entry { Kind = "subs", Name = "Срок", Amount = 1, Date = "9999-12-31", Period = period };
+        editor.SaveEdit(terminal, null);
+        afterSync = editor.Snapshot();
+        Reject(() => editor.Renew(terminal, true), "controlled renewal date overflow: " + period);
+        Check(editor.Snapshot() == afterSync && new Ledger(editDir).Snapshot() == afterSync,
+            "date overflow does not alter saved data");
+    }
+
     var parallel = new Ledger(Folder());
     parallel.ClearExamples();
     Parallel.For(0, 30, i => {
@@ -166,6 +283,7 @@ try
 
     string failureDir = Folder();
     var failing = new Ledger(failureDir);
+    var demoService = failing.Entries.First(e => e.Kind == "subs" && e.Active);
     var saved = failing.Snapshot();
     string file = Path.Combine(failureDir, "ledger.json");
     string prior = Path.Combine(failureDir, "prev.json");
@@ -178,12 +296,24 @@ try
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failed = true; }
         Check(failed && failing.Snapshot()==saved && File.ReadAllText(prior)==saved &&
               !Directory.EnumerateFiles(failureDir,"*.tmp").Any(),"failed commit leaves previous state intact");
+        failed = false;
+        try { failing.Renew(demoService, true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failed = true; }
+        Check(failed && failing.Snapshot() == saved && failing.Entries.Single(e => e.Id == demoService.Id).Date == demoService.Date &&
+            File.ReadAllText(prior) == saved && !Directory.EnumerateFiles(failureDir, "*.tmp").Any(),
+            "failed renewal commit leaves no new date or partial expense");
     }
     finally
     {
         Directory.Delete(file);
         File.Move(prior,file);
     }
+    failing.Renew(demoService, true);
+    Check(failing.Entries.Count(e => e.Kind == "tx" && e.Name == demoService.Name) == 1,
+        "renewal can be retried after a failed write");
+    failing.ClearExamples();
+    Check(failing.Entries.Count == 0, "sample subscription creates only a sample expense");
+    FamilyBoardTests.Run(Folder, Check, Reject);
 }
 finally
 {

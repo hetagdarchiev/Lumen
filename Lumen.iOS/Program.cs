@@ -18,5 +18,5 @@ public static class Program
 public sealed class AppDelegate : AvaloniaAppDelegate<global::Lumen.App>
 {
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) =>
-        base.CustomizeAppBuilder(builder).WithInterFont();
+        base.CustomizeAppBuilder(builder).WithLumenFonts();
 }

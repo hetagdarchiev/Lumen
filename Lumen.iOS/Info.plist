@@ -7,7 +7,13 @@
   <key>CFBundleDevelopmentRegion</key>
   <string>ru</string>
   <key>CFBundleLocalizations</key>
-  <array><string>ru</string></array>
+  <array>
+    <string>ru</string>
+    <string>en</string>
+    <string>zh-Hans</string>
+    <string>es</string>
+    <string>ja</string>
+  </array>
   <key>LSRequiresIPhoneOS</key>
   <true/>
   <key>UIDeviceFamily</key>
@@ -32,7 +38,7 @@
   <key>XSAppIconAssets</key>
   <string>Assets.xcassets/AppIcon.appiconset</string>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Для синхронизации Люмен подключается к вашему компьютеру в той же сети Wi-Fi.</string>
+  <string>Люмен подключается к вашему компьютеру в домашней сети, чтобы синхронизировать операции, подписки и задачи.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsLocalNetworking</key>

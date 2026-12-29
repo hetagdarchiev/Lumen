@@ -31,5 +31,31 @@ task.Done=true;a.Save(task);
 using var afterReboot=Link(b,phone);
 await afterReboot.ResumeAsync();
 await Check("Offline changes, paired reconnect, complete equality",()=>a.Profile.Theme=="light"&&b.Entries.First(x=>x.Id==task.Id).Done&&a.Snapshot()==b.Snapshot());
-host.Stop();afterReboot.Stop();
+// The PC is the relay for more than one device. Use separate on-disk ledgers
+// and concurrent writes so no shared object can make the check pass accidentally.
+var slate=Path.Combine(root,"tablet");
+var c=new Ledger(slate);
+using var tablet=Link(c,slate);
+await tablet.ConnectAsync(host.Code);
+await Check("Three peers converge with samples cleared",()=>a.Snapshot()==b.Snapshot()&&a.Snapshot()==c.Snapshot());
+var peers=new[]{a,b,c};
+int baseline=a.Entries.Count;
+await Task.WhenAll(peers.Select((db,index)=>Task.Run(()=>{
+    for(int i=1;i<=5;i++)
+        db.Save(new Entry{Kind="tx",Name=$"多言語 · español · {index}/{i}",Amount=i+.75M});
+})));
+await Check("Concurrent writes on three peers converge without data loss",
+    ()=>a.Entries.Count==baseline+15&&a.Snapshot()==b.Snapshot()&&a.Snapshot()==c.Snapshot());
+afterReboot.Dispose();
+var stale=b.Entries.Single(x=>x.Id==sub.Id);
+c.Delete(sub.Id);
+await Check("Tablet deletion relayed to PC",()=>a.Entries.All(x=>x.Id!=sub.Id));
+stale.Amount=1400M;
+b.Save(stale);
+using var returned=Link(b,phone);
+await returned.ResumeAsync();
+await Check("Later offline edit cannot resurrect a deleted subscription",
+    ()=>b.Entries.All(x=>x.Id!=sub.Id)&&a.Snapshot()==b.Snapshot()&&b.Snapshot()==c.Snapshot());
+tablet.Stop();returned.Stop();host.Stop();
 if(new Ledger(pc).Snapshot()!=new Ledger(phone).Snapshot())throw new Exception("Persistence");
+await FamilyIntegration.Run(Path.Combine(root,"family-integration"));

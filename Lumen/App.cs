@@ -14,6 +14,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Styling;
 using Avalonia.Input;
 using Avalonia.Automation;
+using static Lumen.L10n;
 
 namespace Lumen;
 
@@ -27,19 +28,18 @@ public sealed class App : Application
     }
     public override void OnFrameworkInitializationCompleted()
     {
-        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("ru-RU");
-        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.DefaultThreadCurrentCulture;
+        if(ApplicationLifetime is not (IClassicDesktopStyleApplicationLifetime or ISingleViewApplicationLifetime)){base.OnFrameworkInitializationCompleted();return;}
         var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Lumen");
         Control root;
         try { root=new LumenView(folder); }
         catch(Exception e)
         {
-            root=new TextBlock {Text="Не удалось открыть хранилище Люмена. Данные не перезаписаны.\n"+e.Message,TextWrapping=TextWrapping.Wrap,Margin=new(28)};
+            root=new TextBlock {Text=Tr("Не удалось открыть хранилище Люмена. Данные не перезаписаны.")+"\n"+Tr(e.Message),TextWrapping=TextWrapping.Wrap,Margin=new(28)};
         }
         if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var win=new Window{
-                Title="Люмен",Content=root,Width=1250,Height=820,MinWidth=355,MinHeight=470,
+                Title=Tr("Люмен"),Content=root,Width=1250,Height=820,MinWidth=355,MinHeight=470,
                 WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Brush.Parse("#0B111C"),
                 Icon=new WindowIcon(AssetLoader.Open(new Uri("avares://Lumen/Assets/icon.png")))
             };
@@ -65,24 +65,24 @@ public sealed partial class LumenView : UserControl
     readonly Border shade=new(){Background=Brush.Parse("#A8030912"),IsVisible=false,Padding=new(12)};
     readonly Border toast=new(){IsVisible=false,HorizontalAlignment=H.Center,VerticalAlignment=V.Bottom,CornerRadius=new(15),Margin=new(14,12,14,92),Padding=new(16,12),IsHitTestVisible=false};
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(45)};
-    static readonly CultureInfo Ru=CultureInfo.GetCultureInfo("ru-RU");
-    static readonly string[] Titles=["Обзор","Операции","Подписки","Задачи","Календарь","Аналитика","Настройки"];
+    readonly string dataFolder;
+    static string[] Titles=>[Tr("Обзор"),Tr("Операции"),Tr("Подписки"),Tr("Задачи"),Tr("Календарь"),Tr("Аналитика"),Tr("Настройки"),Tr("Семья")];
     static readonly string[] NavIcons=["LayoutGrid","ArrowRightLeft","Layers","SquareCheckBig","CalendarDays","ChartSpline","Settings"];
-    static readonly string[] Week=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
-    static readonly string[] Months=["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];
-    static readonly string[] Marks=["₽","$","€","₸","Br","₴","₾","сум"];
+    static string[] Week=>[Tr("Пн"),Tr("Вт"),Tr("Ср"),Tr("Чт"),Tr("Пт"),Tr("Сб"),Tr("Вс")];
+    static string[] Months=>[Tr("Янв"),Tr("Фев"),Tr("Мар"),Tr("Апр"),Tr("Май"),Tr("Июн"),Tr("Июл"),Tr("Авг"),Tr("Сен"),Tr("Окт"),Tr("Ноя"),Tr("Дек")];
+    static string[] Marks=>["₽","$","€","₸","Br","₴","₾",Tr("сум")];
     static readonly string[] Units=["RUB","USD","EUR","KZT","BYN","UAH","GEL","UZS"];
     static readonly Bitmap Mark=new(AssetLoader.Open(new Uri("avares://Lumen/Assets/mark.png")));
     static readonly Bitmap Photo=new(AssetLoader.Open(new Uri("avares://Lumen/Assets/aurora.webp")));
     static readonly Dictionary<string,Geometry> Shapes=new();
     static DateTime Today=>DateTime.Today;
     static string Iso(DateTime day)=>day.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
-    static string DateText(DateTime day)=>day==Today?"Сегодня":day==Today.AddDays(1)?"Завтра":day==Today.AddDays(-1)?"Вчера":day.ToString(day.Year==Today.Year?"d MMMM":"d MMMM yyyy",Ru);
-    static string MonthText(DateTime day)=>Ru.TextInfo.ToTitleCase(day.ToString("MMMM yyyy",Ru));
+    static string DateText(DateTime day)=>day==Today?Tr("Сегодня"):day==Today.AddDays(1)?Tr("Завтра"):day==Today.AddDays(-1)?Tr("Вчера"):DisplayDate(day,day.Year!=Today.Year);
+    static string MonthText(DateTime day)=>MonthTitle(day);
     static DateTime Date(Entry item)=>DateTime.ParseExact(item.Date,"yyyy-MM-dd",CultureInfo.InvariantCulture);
     static int Until(Entry item)=>(Date(item)-Today).Days;
-    static string ActionText(Entry item)=>item.Action switch {"cancel"=>"Отменить","renew"=>"Продлить",_=>"Решить, продлевать ли"};
-    static string Unit(Entry e)=>e.Period switch {"year"=>"год","week"=>"нед.","quarter"=>"кв.",_=>"мес."};
+    static string ActionText(Entry item)=>item.Action switch {"cancel"=>Tr("Отменить"),"renew"=>Tr("Продлить"),_=>Tr("Решить, продлевать ли")};
+    static string Unit(Entry e)=>e.Period switch {"year"=>Tr("за год"),"week"=>Tr("за неделю"),"quarter"=>Tr("за квартал"),_=>Tr("за месяц")};
     Profile prefs=null!;
     List<Entry> all=[];
     List<Entry> tx=[];
@@ -109,18 +109,32 @@ public sealed partial class LumenView : UserControl
     string coral=>dark?"#FF9384":"#C45043";
     string smallBg=>"\u0023"+(dark?"21":"18")+accent[1..];
     string currency=>Marks[Math.Max(0,Array.IndexOf(Units,prefs.Currency))];
-    string Money(decimal v)=>prefs.Privacy?"•••••":v.ToString("#,##0.##",Ru)+" "+currency;
-    string ShortMoney(decimal v)=>prefs.Privacy?"•••••":v>=1000000000?(v/1000000000).ToString("0.#",Ru)+" млрд":v>=1000000?(v/1000000).ToString("0.#",Ru)+" млн":v>=1000?(v/1000).ToString("0.#",Ru)+" тыс.":v.ToString("0.##",Ru);
+    string Money(decimal v)=>prefs.Privacy?"•••••":v.ToString("#,##0.##",Locale)+" "+currency;
+    string ShortMoney(decimal v)=>prefs.Privacy?"•••••":Code is "zh" or "ja" ?
+        v>=100000000?(v/100000000).ToString("0.#",Locale)+(Code=="ja"?"億":"亿"):v>=10000?(v/10000).ToString("0.#",Locale)+"万":v.ToString("0.##",Locale)
+        :v>=1000000000?(v/1000000000).ToString("0.#",Locale)+Tr(" млрд"):v>=1000000?(v/1000000).ToString("0.#",Locale)+Tr(" млн"):v>=1000?(v/1000).ToString("0.#",Locale)+Tr(" тыс."):v.ToString("0.##",Locale);
     public LumenView(string folder)
     {
         Directory.CreateDirectory(folder);
+        dataFolder=folder;
+        L10n.Initialize(folder);
         alertConfig=Path.Combine(folder,"alerts.enabled");
         alertsEnabled=File.Exists(alertConfig);
         ledger=new Ledger(folder);
+        family=new FamilyHub(folder,ledger);
+        family.Changed+=FamilyChanged;
+        family.Error+=message=>Dispatcher.UIThread.Post(()=>{if(!closed)Alert(Tr(message),5600);});
         sync=new LanSync(folder,ledger.Snapshot,async json=>{
             if(ledger.Merge(json))await Dispatcher.UIThread.InvokeAsync(()=>{ Refresh(); NotifyDue(); });
         });
-        sync.Changed+=()=>Dispatcher.UIThread.Post(()=>{if(pairStatus!=null)pairStatus.Text=sync.Status;if(page==6)Refresh();});
+        sync.Changed+=()=>Dispatcher.UIThread.Post(()=>{
+            if(closed)return;
+            if(pairStatus!=null && shade.IsVisible){
+                pairStatus.Text=LocalStatus(sync.Status);
+                if(pairCode!=sync.Code || pairMode!=sync.Mode && sync.Mode=="off")Pairing();
+            }
+            if(page==6)Refresh();
+        });
         Content=stage;
         stage.Children.Add(frame);stage.Children.Add(shade);stage.Children.Add(toast);
         SizeChanged+=(_,e)=>{
@@ -140,10 +154,14 @@ public sealed partial class LumenView : UserControl
                 }
                 top.BackRequested+=(_,args)=>{
                     if(shade.IsVisible){HideModal();args.Handled=true;}
-                    else if(page!=0){Go(0);args.Handled=true;}
+                    else if(page!=0){Go(page==7?2:0);args.Handled=true;}
                 };
             }
-            if(!started){ started=true; timer.Start(); Begin(); }
+            if(!started){
+                started=true; timer.Start(); Begin();
+                activation = Application.Current?.TryGetFeature<IActivatableLifetime>();
+                if(activation!=null)activation.Activated+=OnActivated;
+            }
         };
         timer.Tick+=(_,_)=>{
             if(lastDay!=Today){
@@ -155,14 +173,27 @@ public sealed partial class LumenView : UserControl
             NotifyDue();
         };
     }
-    bool started;
-    async void Begin(){try{await sync.ResumeAsync(); NotifyDue();}catch(Exception ex){Alert(ex.Message);}}
-    public void CloseApp(){timer.Stop();sync.Dispose();}
+    IActivatableLifetime? activation;
+    bool started,closed;
+    void OnActivated(object? sender, ActivatedEventArgs args){
+        if(closed)return;
+        sync.Wake();family.Wake();
+        if(alertsEnabled && !changingAlerts){
+            lastSchedule="";
+            ScheduleIfNeeded();
+        }
+    }
+    async void Begin(){try{await Task.WhenAll(sync.ResumeAsync(),family.ResumeAsync()); NotifyDue();}catch(Exception ex){Alert(ex.Message);}}
+    public void CloseApp(){
+        closed=true;
+        if(activation!=null)activation.Activated-=OnActivated;
+        timer.Stop();sync.Dispose();family.Dispose();
+    }
     string lastAlert="";
     void NotifyDue(){
         var real=due.Where(s=>!s.Id.StartsWith("demo-")).ToList();
         var key=Iso(Today)+string.Join(",",real.Select(s=>s.Id+s.Date+s.Action));
-        if(real.Count>0&&key!=lastAlert)Alert(real.Count==1?ActionText(real[0])+" · "+real[0].Name:"Подписки требуют внимания · "+real.Count,6500);
+        if(real.Count>0&&key!=lastAlert)Alert(real.Count==1?ActionText(real[0])+" · "+real[0].Name:Tr("Подписки требуют внимания · ")+real.Count,6500);
         lastAlert=key;
     }
     static IBrush B(string hex)=>Brush.Parse(hex);
@@ -229,16 +260,20 @@ public sealed partial class LumenView : UserControl
     ScrollViewer Scroll(Control child)=>new(){Content=child,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalContentAlignment=H.Stretch};
     int toastNo;
     async void Alert(string msg,int ms=3200){
-        int n=++toastNo;toast.Background=B("#24364D");toast.Child=T(msg,14,"#FFFFFF",520,true);toast.IsVisible=true;
+        int n=++toastNo;toast.Background=B("#24364D");toast.Child=T(Tr(msg),14,"#FFFFFF",520,true);toast.IsVisible=true;
         await Task.Delay(ms);if(n==toastNo)toast.IsVisible=false;
     }
-    void HideModal(){shade.IsVisible=false;shade.Child=null;}
+    void HideModal(){editingShared=null;openInvitation=null;pairStatus=null;shade.IsVisible=false;shade.Child=null;}
     void Modal(string title,Control body){
-        var box=Card(Down("Auto,14,*",Heading(title,IconBtn("X",HideModal,"Закрыть",field,size:34)),Gap(),Scroll(body)),20);
+        editingShared=null;openInvitation=null;
+        if(title!=Tr("Синхронизация"))pairStatus=null;
+        var box=Card(Down("Auto,14,*",Heading(title,IconBtn("X",HideModal,Tr("Закрыть"),field,size:34)),Gap(),Scroll(body)),20);
         box.MaxWidth=490;box.MaxHeight=Math.Max(230,Bounds.Height-40);box.VerticalAlignment=mobile?V.Bottom:V.Center;
         box.HorizontalAlignment=H.Stretch;shade.Child=box;shade.IsVisible=true;
     }
     void Ask(string title,string text,string yes,Action f){
-        Modal(title,Col(18,T(text,15,muted,450,true),Equal(10,Soft("Назад",HideModal),Primary(yes,()=>{f();HideModal();Refresh();},"Check"))));
+        var backButton=Soft(Tr("Назад"),HideModal);
+        var confirm=Primary(yes,()=>{f();HideModal();Refresh();},"Check");
+        Modal(title,Col(18,T(text,15,muted,450,true),Bounds.Width<420?Col(8,confirm,backButton):Equal(10,backButton,confirm)));
     }
 }

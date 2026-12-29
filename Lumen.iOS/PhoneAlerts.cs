@@ -1,3 +1,4 @@
+using static Lumen.L10n;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -10,7 +11,7 @@ namespace Lumen.iOS;
 internal static class PhoneAlerts
 {
     static readonly SemaphoreSlim Gate = new(1, 1);
-    public static async Task<string> ScheduleAsync(List<Entry> items, bool ask)
+    public static async Task<ScheduleResult> ScheduleAsync(List<Entry> items, bool ask)
     {
         await Gate.WaitAsync();
         try
@@ -19,11 +20,11 @@ internal static class PhoneAlerts
             if (ask)
                 await center.RequestAuthorizationAsync(UNAuthorizationOptions.Alert | UNAuthorizationOptions.Sound);
             center.RemoveAllPendingNotificationRequests();
-            if (items.Count == 0 && !ask) return "Напоминания отключены.";
+            if (items.Count == 0 && !ask) return new ScheduleResult(true,Tr("Напоминания отключены."));
             var settings = await center.GetNotificationSettingsAsync();
             if (settings.AuthorizationStatus != UNAuthorizationStatus.Authorized &&
                 settings.AuthorizationStatus != UNAuthorizationStatus.Provisional)
-                return "Разрешите уведомления для Люмена в настройках iPhone.";
+                return Tr("Разрешите уведомления для Люмена в настройках iPhone.");
             var plan = Alerts.Plan(items);
             int index = 0;
             foreach (var (time, title, body) in plan)
@@ -37,7 +38,7 @@ internal static class PhoneAlerts
             }
             return Alerts.Status(plan.Length);
         }
-        catch { return "Не удалось запланировать напоминания. Проверьте настройки iPhone."; }
+        catch { return Tr("Не удалось запланировать напоминания. Проверьте настройки iPhone."); }
         finally { Gate.Release(); }
     }
 }

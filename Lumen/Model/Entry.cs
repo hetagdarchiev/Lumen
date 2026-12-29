@@ -37,11 +37,18 @@ public sealed class Entry
         get
         {
             DateTime d = Day();
-            if (Period == "week") return Iso(d.AddDays(7));
-            var month = d.AddMonths(Period switch { "year" => 12, "quarter" => 3, _ => 1 });
-            int day = Math.Min(Anchor is >= 1 and <= 31 ? Anchor : d.Day,
-                DateTime.DaysInMonth(month.Year, month.Month));
-            return Iso(new DateTime(month.Year, month.Month, day));
+            try
+            {
+                if (Period == "week") return Iso(d.AddDays(7));
+                var month = d.AddMonths(Period switch { "year" => 12, "quarter" => 3, _ => 1 });
+                int day = Math.Min(Anchor is >= 1 and <= 31 ? Anchor : d.Day,
+                    DateTime.DaysInMonth(month.Year, month.Month));
+                return Iso(new DateTime(month.Year, month.Month, day));
+            }
+            catch (ArgumentOutOfRangeException ex)
+            {
+                throw new InvalidDataException("Проверьте дату записи.", ex);
+            }
         }
     }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Lumen;
@@ -76,21 +77,87 @@ public sealed class Ledger
     // Keep clocks monotonic even if two writes occur in one tick or another device runs ahead.
     private long Now() => Math.Max(DateTime.UtcNow.Ticks, checked(clock + 1));
 
-    public void Save(Entry e)
+    private static InvalidDataException Conflict() =>
+        new("Запись изменена на другом устройстве. Откройте её заново.");
+
+    // Called with gate held. Compare only the persisted fields of this kind.
+    private Entry RequireCurrent(Entry original)
+    {
+        ArgumentNullException.ThrowIfNull(original);
+        var expected = original.Copy();
+        expected.Validate();
+        if (!current.Rows.TryGetValue(expected.Id, out var row) || row.Value == null)
+            throw new InvalidDataException("Запись уже удалена на другом устройстве.");
+        if (row.Value.Kind != expected.Kind || LedgerJson.Text(row.Value) != LedgerJson.Text(expected))
+            throw Conflict();
+        return row.Value;
+    }
+
+    public void Save(Entry e) => SaveEntry(e, null, checkOriginal: false);
+
+    /// <summary>Save a form only if its source is unchanged. A null original means insert.</summary>
+    public void SaveEdit(Entry value, Entry? original) => SaveEntry(value, original, checkOriginal: true);
+
+    private void SaveEntry(Entry e, Entry? original, bool checkOriginal)
     {
         ArgumentNullException.ThrowIfNull(e);
         var value = e.Copy();
         value.Validate();
         lock (gate)
         {
+            if (original != null && RequireCurrent(original).Id != value.Id) throw Conflict();
             if (current.Rows.TryGetValue(value.Id, out var old))
             {
                 if (old.Value == null) throw new InvalidDataException("Запись уже удалена на другом устройстве.");
+                if (checkOriginal && original == null) throw Conflict();
                 if (old.Value.Kind != value.Kind) throw new InvalidDataException("Тип записи изменить нельзя.");
                 if (LedgerJson.Text(old.Value) == LedgerJson.Text(value)) return;
             }
             var next = current.Copy();
             next.Rows[value.Id] = new Change(Now(), value);
+            Commit(next);
+        }
+    }
+
+    // Both devices may renew the same term while offline. Use the original due
+    // date, not the local payment date, so the two expenses merge as one row.
+    private static string RenewalExpenseId(string subscriptionId, string dueDate)
+    {
+        var key = Encoding.UTF8.GetBytes($"Lumen/renewal/v1\n{subscriptionId}\n{dueDate}");
+        var prefix = Book.IsExample(subscriptionId) ? "demo-renew-" : "renew-";
+        return prefix + Convert.ToHexStringLower(SHA256.HashData(key));
+    }
+
+    /// <summary>Advance one subscription and, optionally, record its payment in the same commit.</summary>
+    public void Renew(Entry original, bool recordExpense)
+    {
+        lock (gate)
+        {
+            var subscription = RequireCurrent(original).Copy();
+            if (subscription.Kind != "subs" || !subscription.Active)
+                throw new InvalidDataException("Добавьте активную подписку");
+            string dueDate = subscription.Date;
+            subscription.Date = subscription.NextDate;
+            subscription.Action = "renew";
+            subscription.Validate();
+
+            var next = current.Copy();
+            var stamp = Now();
+            next.Rows[subscription.Id] = new Change(stamp, subscription);
+            if (recordExpense)
+            {
+                var expense = new Entry
+                {
+                    Id = RenewalExpenseId(subscription.Id, dueDate),
+                    Name = subscription.Name,
+                    Category = "Подписки",
+                    Amount = subscription.Amount
+                };
+                // Never overwrite an imported row or resurrect an explicitly deleted payment.
+                if (next.Rows.ContainsKey(expense.Id)) throw Conflict();
+                expense.Validate();
+                next.Rows.Add(expense.Id, new Change(stamp, expense));
+            }
             Commit(next);
         }
     }
@@ -117,10 +184,20 @@ public sealed class Ledger
         lock (gate)
         {
             if (current.Rows.TryGetValue(id, out var old) && old.Value == null) return;
-            var next = current.Copy();
-            next.Rows[id] = new Change(Now(), null);
-            Commit(next);
+            DeleteCurrent(id);
         }
+    }
+
+    public void DeleteEdit(Entry original)
+    {
+        lock (gate) DeleteCurrent(RequireCurrent(original).Id);
+    }
+
+    private void DeleteCurrent(string id)
+    {
+        var next = current.Copy();
+        next.Rows[id] = new Change(Now(), null);
+        Commit(next);
     }
 
     public void ClearExamples()

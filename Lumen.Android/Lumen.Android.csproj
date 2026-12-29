@@ -9,18 +9,22 @@
     <Nullable>enable</Nullable>
     <ApplicationId>app.lumen.personal</ApplicationId>
     <ApplicationTitle>Люмен</ApplicationTitle>
-    <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <AndroidCreatePackagePerAbi>false</AndroidCreatePackagePerAbi>
     <AndroidUseApkSigner>true</AndroidUseApkSigner>
+    <!-- CjkFontCollection loads a shared Android Asset via Avalonia 11.3.8's stream font API.
+         Revalidate the collection when updating the pinned Avalonia version. -->
+    <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
     <RunAOTCompilation>false</RunAOTCompilation>
     <PublishTrimmed Condition="'$(Configuration)' == 'Release'">true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Lumen/Lumen.csproj" />
+    <ProjectReference Include="../Lumen/Lumen.csproj" AdditionalProperties="LumenAndroid=true" />
+    <AndroidAsset Include="../Lumen/Assets/Fonts/NotoSansCJKsc-Regular.otf" Link="NotoSansCJKsc-Regular.otf" />
     <PackageReference Include="Avalonia.Android" Version="11.3.8" />
     <!-- The default legacy Skia binaries lack support for 16 KiB Android pages. -->
     <PackageReference Include="SkiaSharp" Version="3.119.1" />

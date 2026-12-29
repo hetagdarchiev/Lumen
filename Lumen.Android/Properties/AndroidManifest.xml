@@ -6,7 +6,7 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <application
       android:icon="@mipmap/lumen"
-      android:label="Люмен"
+      android:label="@string/lumen_name"
       android:allowBackup="false"
       android:supportsRtl="true"
       android:usesCleartextTraffic="false"
