@@ -9,8 +9,8 @@
     <Nullable>enable</Nullable>
     <ApplicationId>app.lumen.personal</ApplicationId>
     <ApplicationTitle>Люмен</ApplicationTitle>
-    <ApplicationDisplayVersion>1.2.0</ApplicationDisplayVersion>
-    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationDisplayVersion>1.3.0</ApplicationDisplayVersion>
+    <ApplicationVersion>4</ApplicationVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <AndroidCreatePackagePerAbi>false</AndroidCreatePackagePerAbi>
     <AndroidUseApkSigner>true</AndroidUseApkSigner>

@@ -126,3 +126,104 @@ foreach(var w in new[]{1250,390,840,340}){
  Console.WriteLine("OK "+w);
  ui.CloseApp();win.Close();
 }
+
+// Keep these isolated from the editor tests and real device state. Creating an
+// empty family does not start a listener. No invitation or network link is made.
+foreach (string language in L10n.Codes)
+foreach (bool supported in new[] { false, true })
+{
+    var folder = Path.Combine(path, $"background-{language}-{supported}");
+    Directory.CreateDirectory(folder);
+    L10n.Set(folder, language);
+    var service = supported ? new PreviewBackground(folder) : null;
+    FamilyBackground.Current = service;
+    service?.SetVisible(true);
+    var ui = new LumenView(folder);
+    var win = new Window { Width = 390, Height = 844, Content = ui };
+    void Layout() { Dispatcher.UIThread.RunJobs(); win.UpdateLayout(); }
+    IEnumerable<T> Visible<T>() where T : Control =>
+        ui.GetVisualDescendants().OfType<T>().Where(item => item.IsEffectivelyVisible);
+    Button? Toggle() => Visible<Button>().SingleOrDefault(b => b.Name == "FamilyBackgroundToggle");
+    TextBlock? Status() => Visible<TextBlock>().SingleOrDefault(t => t.Name == "FamilyBackgroundStatus");
+    bool HasText(Button button, string key) =>
+        button.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == L10n.Tr(key));
+    void Click(Button button)
+    {
+        if (!button.IsEnabled) throw new Exception("Inactive test button");
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Layout();
+    }
+    void Expect(bool enabled)
+    {
+        string title = enabled ? "Фоновый обмен включён" : "Фоновый обмен выключен";
+        string action = enabled ? "Остановить" : "Включить";
+        if (FamilyBackground.Pending || FamilyBackground.Enabled != enabled ||
+            Status()?.Text != L10n.Tr(title) || Toggle() is not { IsEnabled: true } button ||
+            !HasText(button, action) || (language != "ru" && (L10n.Tr(title) == title || L10n.Tr(action) == action)))
+            throw new Exception($"Incorrect family background state ({language}, enabled={enabled})");
+    }
+    try
+    {
+        win.Show();
+        typeof(LumenView).GetMethod("Go", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(ui, [7]);
+        Layout();
+        if (Toggle() != null || Status() != null) throw new Exception("Background controls before joining a family");
+        Click(Visible<Button>().Single(b => HasText(b, "Создать семью")));
+        if (service == null)
+        {
+            if (Toggle() != null || Status() != null || !Visible<Button>().Any(b => HasText(b, "Пригласить участника")))
+                throw new Exception("Unsupported platform must hide the family background card");
+            continue;
+        }
+        Expect(false);
+        if (service.Starts != 0 || !service.Hub.Active || service.Hub.Members.Count != 0)
+            throw new Exception("Family creation must not start a service or create an invitation");
+        var permission = new TaskCompletionSource();
+        service.Permission = permission.Task;
+        Click(Toggle()!);
+        if (!FamilyBackground.Pending || FamilyBackground.Enabled || Toggle()?.IsEnabled != false ||
+            Status()?.Text != L10n.Tr("Меняем режим обмена…"))
+            throw new Exception("Missing in-progress state for notification permission");
+        permission.SetResult();
+        Layout();
+        Expect(true);
+        using (var image = win.CaptureRenderedFrame() ?? throw new Exception("No family background image"))
+            image.Save(Path.Combine(outdir, $"family-bg-{language}-390.png"));
+        Click(Toggle()!);
+        Expect(false);
+        if (service.Starts != 1 || service.Stops != 1 || !service.Hub.Active)
+            throw new Exception("Stopping the service must keep the family connected");
+        Click(Toggle()!);
+        Expect(true);
+        service.Hub.Leave();
+        Layout();
+        if (FamilyBackground.Enabled || FamilyBackground.Pending || service.Stops != 2 || Toggle() != null)
+            throw new Exception("Leaving the family must stop background sync");
+        Click(Visible<Button>().Single(b => HasText(b, "Создать семью")));
+        Expect(false);
+        Console.WriteLine($"OK family background controls {language} at 390");
+    }
+    finally
+    {
+        ui.CloseApp();
+        win.Close();
+        service?.Hub.Dispose();
+        FamilyBackground.Current = null;
+    }
+}
+
+sealed class PreviewBackground(string folder) : FamilyBackground(folder)
+{
+    public Task Permission { get; set; } = Task.CompletedTask;
+    public int Starts { get; private set; }
+    public int Stops { get; private set; }
+    protected override async Task StartAsync(string group)
+    {
+        if (group.Length == 0 || group != Hub.GroupId) throw new Exception("Wrong family");
+        Starts++;
+        await Permission;
+        SetRunning(true);
+    }
+    protected override void RequestStop() => Stops++;
+    public override void LanguageChanged() { }
+}

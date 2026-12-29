@@ -6,6 +6,7 @@ public sealed partial class LumenView
     readonly FamilyHub family;
     FamilyHub.Member? openInvitation;
     FamilyItem? editingShared;
+    bool changingFamilyBackground;
     string displayedCode="";
     string FamilySummary() => !family.Active ? Tr("Открыть доступ к выбранным подпискам") :
         family.Host ? Fmt("На связи · {0}",family.Members.Count(x=>x.Link.Connected)) :
@@ -22,7 +23,7 @@ public sealed partial class LumenView
             "Проверьте адрес и код с компьютера." => Tr("Проверьте адрес и код в приглашении организатора."),
             "Подключение к компьютеру…" => Tr("Подключение к организатору…"),
             "Подключено к компьютеру" => Tr("Семья на связи"),
-            "Компьютер недоступен. Проверьте Wi-Fi и код." => Tr("Нет связи с организатором. Проверьте Wi-Fi и откройте Люмен на обоих устройствах."),
+            "Компьютер недоступен. Проверьте Wi-Fi и код." => Tr("Нет связи с организатором. Проверьте, что оба устройства в одной сети и у организатора запущен Люмен."),
             "Не удалось подтвердить сопряжение. Проверьте код." => Tr("Проверьте код F1 или попросите организатора создать новое приглашение."),
             "Нет локальной сети." or "Проверьте подключение к домашней сети." or "Включите приём подключений на компьютере."
                 => Tr("Проверьте подключение к сети и разрешите Люмену доступ к локальной сети."),
@@ -32,7 +33,7 @@ public sealed partial class LumenView
     }
 
     void FamilyChanged() => Dispatcher.UIThread.Post(()=>{
-        if(closed)return;
+        if(closed||FamilyBackground.Current?.Visible==false)return;
         if(editingShared is {} open && shade.IsVisible){
             var latest=family.Board?.Others.FirstOrDefault(x=>x.Owner==open.Owner&&x.Value.Id==open.Value.Id);
             if(latest==null){HideModal();Alert(Tr("Подписка больше недоступна."));}
@@ -45,6 +46,41 @@ public sealed partial class LumenView
         Refresh();NotifyDue();
     });
     Control FamilyPanel() => MenuItem("Layers",Tr("Семья"),FamilySummary(),()=>Go(7));
+
+    Control FamilyBackgroundCard(FamilyBoard board)
+    {
+        bool enabled=FamilyBackground.Enabled;
+        bool pending=changingFamilyBackground||FamilyBackground.Pending;
+        string state=pending?Tr("Меняем режим обмена…"):
+            enabled?Tr("Фоновый обмен включён"):Tr("Фоновый обмен выключен");
+        string hint=enabled
+            ? Tr("Люмен можно свернуть. Чтобы остановить фоновый обмен по Wi-Fi, нажмите «Остановить» здесь или в уведомлении Android.")
+            : Tr("Включите, чтобы общие подписки обновлялись по Wi-Fi, когда Люмен свёрнут. Android покажет уведомление.");
+        string action=enabled?Tr("Остановить"):Tr("Включить");
+        async void ToggleBackground()
+        {
+            // A network refresh may replace this control while Android asks for permission.
+            if(closed||board!=family.Board||changingFamilyBackground||FamilyBackground.Pending||
+                !FamilyBackground.Supported||enabled!=FamilyBackground.Enabled)return;
+            changingFamilyBackground=true;
+            try{
+                Refresh();
+                await FamilyBackground.SetEnabledAsync(!enabled);
+            }catch(Exception ex){
+                if(!closed&&board==family.Board)Alert(Tr(ex.Message),5200);
+            }finally{
+                changingFamilyBackground=false;
+                if(!closed&&page==7)Refresh();
+            }
+        }
+        var toggle=Tap(Center(T(action,14,enabled?ink:contrast,600)),ToggleBackground,
+            enabled?field:accent,44,13,13,action);
+        toggle.Name="FamilyBackgroundToggle";
+        toggle.IsEnabled=!pending;
+        var title=T(state,15,enabled&&!pending?green:ink,620,true);
+        title.Name="FamilyBackgroundStatus";
+        return Card(Col(9,Across("*,10,Auto",title,Gap(),toggle),T(hint,13,muted,450,true)),mobile?15:19);
+    }
 
     Control FamilyPage()
     {
@@ -65,6 +101,9 @@ public sealed partial class LumenView
         }
 
         var board=family.Board!;
+        if(FamilyBackground.Supported)main.Children.Add(FamilyBackgroundCard(board));
+        else if(OperatingSystem.IsIOS())
+            main.Children.Add(T(Tr("На iPhone и iPad держите Люмен открытым во время обмена."),14,muted,450,true));
         var own=subs.Where(x=>!Book.IsExample(x.Id)&&board.IsShared(x.Id)).ToList();
         var other=board.Others;
         var shared=Col(10,Heading(Tr("Общие подписки"),T((own.Count+other.Count).ToString(),15,accent,610)),
@@ -83,7 +122,10 @@ public sealed partial class LumenView
 
         var participants=Col(11,Heading(family.Host?Tr("Участники"):Tr("Подключение")),T(FamilySummary(),14,accent,570,true));
         if(family.Host){
-            participants.Children.Add(T(Tr("Оставьте Люмен открытым на этом устройстве. Для каждого участника создайте отдельный код."),14,muted,450,true));
+            var hint=!FamilyBackground.Supported&&!OperatingSystem.IsAndroid()&&!OperatingSystem.IsIOS()
+                ? Tr("Оставьте Люмен запущенным на компьютере. Для каждого участника создайте отдельный код.")
+                : Tr("Для каждого участника создайте отдельный код.");
+            participants.Children.Add(T(hint,14,muted,450,true));
             foreach(var m in family.Members){
                 string status=m.Link.Connected?Tr("На связи"):m.Link.Bound?Tr("Не в сети"):m.Link.Code==""?FamilyStatus(m.Link.Status):Tr("Ожидает приглашения");
                 participants.Children.Add(MenuItem("UserRound",m.Name,status,()=>Invitation(m)));

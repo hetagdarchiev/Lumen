@@ -121,8 +121,10 @@ public sealed partial class LumenView : UserControl
         L10n.Initialize(folder);
         alertConfig=Path.Combine(folder,"alerts.enabled");
         alertsEnabled=File.Exists(alertConfig);
-        ledger=new Ledger(folder);
-        family=new FamilyHub(folder,ledger);
+        var background=FamilyBackground.Current;
+        ledger=background?.Ledger??new Ledger(folder);
+        family=background?.Hub??new FamilyHub(folder,ledger);
+        if(background!=null)background.Changed+=BackgroundChanged;
         family.Changed+=FamilyChanged;
         family.Error+=message=>Dispatcher.UIThread.Post(()=>{if(!closed)Alert(Tr(message),5600);});
         sync=new LanSync(folder,ledger.Snapshot,async json=>{
@@ -178,6 +180,7 @@ public sealed partial class LumenView : UserControl
     bool started,closed;
     void OnActivated(object? sender, ActivatedEventArgs args){
         if(closed)return;
+        if(FamilyBackground.Current?.Visible==false)return;
         sync.Wake();family.Wake();
         if(alertsEnabled && !changingAlerts){
             lastSchedule="";
@@ -185,10 +188,21 @@ public sealed partial class LumenView : UserControl
         }
     }
     async void Begin(){try{await Task.WhenAll(sync.ResumeAsync(),family.ResumeAsync()); NotifyDue();}catch(Exception ex){Alert(ex.Message);}}
+    void BackgroundChanged()
+    {
+        // A family service must not keep personal PC sync active in the background.
+        if(FamilyBackground.Current?.Visible==false){timer.Stop();sync.Pause();return;}
+        if(started)timer.Start();
+        _=sync.ResumeAsync();
+        FamilyChanged();
+    }
     public void CloseApp(){
         closed=true;
         if(activation!=null)activation.Activated-=OnActivated;
-        timer.Stop();sync.Dispose();family.Dispose();
+        timer.Stop();sync.Dispose();
+        family.Changed-=FamilyChanged;
+        if(FamilyBackground.Current is {} background)background.Changed-=BackgroundChanged;
+        else family.Dispose();
     }
     string lastAlert="";
     void NotifyDue(){

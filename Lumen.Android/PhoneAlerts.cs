@@ -24,23 +24,20 @@ public sealed partial class MainActivity
         }
     }
 
-    async Task<ScheduleResult> ScheduleAsync(List<Entry> items, bool ask)
+    internal Task<bool> AskForNotifications()
     {
-        try
+        if (!OperatingSystem.IsAndroidVersionAtLeast(33) ||
+            CheckSelfPermission(Manifest.Permission.PostNotifications) == Permission.Granted)
+            return Task.FromResult(true);
+        if (pending == null)
         {
-            if (ask && OperatingSystem.IsAndroidVersionAtLeast(33) &&
-                CheckSelfPermission(Manifest.Permission.PostNotifications) != Permission.Granted)
-            {
-                if (pending == null)
-                {
-                    pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                    RequestPermissions(new[] { Manifest.Permission.PostNotifications }, 601);
-                }
-                await pending.Task;
-            }
-            return AlertReceiver.Update(this, items, ask);
+            var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            pending = result;
+            try { RequestPermissions(new[] { Manifest.Permission.PostNotifications }, 601); }
+            catch { pending = null; throw; }
+            return result.Task;
         }
-        catch { return Tr("Не удалось запланировать напоминания. Проверьте настройки Android."); }
+        return pending.Task;
     }
 }
 
@@ -76,7 +73,8 @@ public sealed class AlertReceiver : BroadcastReceiver
         if (items.Count == 0 && !ask)
         {
             edit.Apply();
-            nm.CancelAll();
+            // The ongoing family service uses a separate notification.
+            for (int i=0; i<60; i++) nm.Cancel(2800+i);
             return new ScheduleResult(true,Tr("Напоминания отключены."));
         }
         if (OperatingSystem.IsAndroidVersionAtLeast(26))

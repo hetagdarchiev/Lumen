@@ -175,5 +175,71 @@ internal static class FamilyIntegration
         await Wait("revocation persists across the next restart", () =>
             owner.Hub.Members.Count == 1 && owner.Hub.Members.Single().Id == leftId &&
             alice.Board.Others.Count == 1 && owner.Board.Others.Count == 1 && bob.Board.Others.Count == 0);
+
+        await CheckPauseRecovery(root, owner, alice);
+    }
+
+    static async Task CheckPauseRecovery(string root, Device owner, Device guest)
+    {
+        // The organiser also has a personal sync connection in the same app directory.
+        // Pausing the family channel must leave this independent TLS session running.
+        static LanSync Personal(string path, Ledger ledger) =>
+            new(path, ledger.Snapshot, json => { ledger.Merge(json); return Task.CompletedTask; }, loopbackOnly: true);
+        string mirrorPath = Path.Combine(root, "personal-copy");
+        var mirror = new Ledger(mirrorPath);
+        mirror.ClearExamples();
+        using var personalHost = Personal(Path.Combine(root, "desktop"), owner.Db);
+        using var personalClient = Personal(mirrorPath, mirror);
+        await personalHost.StartHostAsync();
+        await personalClient.ConnectAsync(personalHost.Code);
+        await Wait("personal sync and F1 run side by side", () =>
+            personalClient.Connected && personalHost.Connected && mirror.Snapshot() == owner.Db.Snapshot());
+
+        var seat = owner.Hub.Members.Single();
+        var client = guest.Hub.Members.Single();
+        var invite = seat.Link.Code;
+        var group = owner.Hub.GroupId;
+        var before = guest.Board.Others.Single();
+        var privateGuestData = guest.Db.Snapshot();
+        bool Hidden() => !seat.Link.Connected && !client.Link.Connected &&
+            owner.Board.Others.Count == 0 && guest.Board.Others.Count == 0;
+        bool Restored() => seat.Link.Connected && seat.Link.Bound && client.Link.Connected &&
+            seat.Link.Code == invite && owner.Hub.GroupId == group &&
+            owner.Board.Others.Any(x => x.Owner == seat.Id && x.Value.Name == guest.Subscription.Name) &&
+            guest.Board.Others.Any(x => x.Owner == FamilyHub.Organiser && x.Value.Id == before.Value.Id);
+
+        // Background service disabled: simulate the organiser going to sleep without
+        // revoking membership or disposing either device's in-memory board.
+        owner.Hub.Pause();
+        await Wait("pausing the organiser closes its F1 listener and clears both remote views",
+            () => seat.Link.Mode == "off" && Hidden());
+        Rejected(() => guest.Board.Edit(before, before.Value.Copy()), "hidden organiser offer is no longer editable");
+        var task = new Entry { Kind = "tasks", Name = "Private update during F1 pause" };
+        mirror.Save(task);
+        await Wait("personal updates still flow while the organiser's family connection is paused", () =>
+            personalHost.Connected && personalClient.Connected && owner.Db.Entries.Any(e => e.Id == task.Id));
+        Check(Hidden() && owner.Board.IsShared(owner.ShareId) && guest.Board.IsShared(guest.ShareId),
+            "pause preserves both owners' approvals without republishing their subscriptions");
+
+        owner.Hub.Wake();
+        await Wait("organiser wakes and restores the bound guest without another invitation", Restored);
+        var restored = guest.Board.Others.Single();
+        var edit = restored.Value.Copy();
+        edit.Amount = 735.70m;
+        guest.Board.Edit(restored, edit);
+        await Wait("after organiser wake the guest can edit and receive the confirmed amount", () =>
+            owner.Subscription.Amount == edit.Amount && guest.Board.Others.Any(x => x.Value.Amount == edit.Amount));
+
+        guest.Hub.Pause();
+        await Wait("guest pause clears both views but keeps the organiser listening for the bound device",
+            () => Hidden() && client.Link.Mode == "off" && seat.Link.Mode == "host" && seat.Link.Bound);
+        var offline = owner.Subscription;
+        offline.Amount = 810.25m;
+        owner.Db.Save(offline);
+        guest.Hub.Wake();
+        await Wait("guest wake fetches the latest amount without a code or another approval", () =>
+            Restored() && guest.Board.Others.Any(x => x.Value.Amount == offline.Amount));
+        Check(guest.Db.Snapshot() == privateGuestData && personalClient.Connected && personalHost.Connected,
+            "neither family pause copies shared or personal rows into the guest's private storage");
     }
 }

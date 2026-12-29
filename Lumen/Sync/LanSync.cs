@@ -212,6 +212,16 @@ public sealed partial class LanSync : IDisposable
         return session.Resuming ? Task.CompletedTask : session.Ready.Task;
     }
 
+    internal void Pause()
+    {
+        lock (gate)
+        {
+            if (disposed || current == null) return;
+            CancelSession();
+        }
+        Changed?.Invoke();
+    }
+
     public void Stop() => End(false);
     public void Dispose() => End(true);
 

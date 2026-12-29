@@ -20,16 +20,45 @@ namespace Lumen.Droid;
                            ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden)]
 public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.App>
 {
+    AndroidFamily? family;
+
     protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
     {
         LanSync.AndroidWifiAddress = WifiAddress;
-        Alerts.Schedule = ScheduleAsync;
+        // A corrupt store must reach the application's existing recovery
+        // message, not crash the launcher before Avalonia can show it.
+        try
+        {
+            family = AndroidFamily.Get();
+            family.Attach(this);
+            Alerts.Schedule = family.ScheduleAsync;
+        }
+        catch (System.Exception) { family = null; }
         base.OnCreate(savedInstanceState);
+    }
+
+    protected override void OnStart()
+    {
+        base.OnStart();
+        family?.Foreground(this);
+    }
+
+    protected override void OnStop()
+    {
+        family?.Hidden(this);
+        base.OnStop();
+    }
+
+    protected override void OnDestroy()
+    {
+        pending?.TrySetResult(false);
+        family?.Detach(this);
+        base.OnDestroy();
     }
 
     // Bind family invitations to a Wi-Fi address only. The default route can
     // use mobile data when a home router has no upstream internet service.
-    static IPAddress? WifiAddress()
+    internal static IPAddress? WifiAddress()
     {
         if (global::Android.App.Application.Context.GetSystemService(Context.ConnectivityService)
                 is not ConnectivityManager manager) return null;

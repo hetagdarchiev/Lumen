@@ -11,7 +11,9 @@ public sealed class FamilyHub : IDisposable
     readonly bool test;
     readonly List<Member> members = [];
     string id="";
-    bool stopped;
+    bool stopped, paused;
+    public string GroupId => id;
+    public event Action? Left;
     public const string Organiser = "host";
 
     public sealed class Member(string id, string name, LanSync link)
@@ -149,7 +151,7 @@ public sealed class FamilyHub : IDisposable
         }catch{
             if(member!=null&&!member.Revoked)Drop(member,true);
             throw;
-        }finally{Busy=false;Changed?.Invoke();}
+        }finally{Busy=false;if(paused)Pause();Changed?.Invoke();}
     }
 
     public async Task JoinAsync(string code)
@@ -164,7 +166,7 @@ public sealed class FamilyHub : IDisposable
             if(member.Revoked||stopped)throw new OperationCanceledException();
             Persist();
         }catch{if(first&&!stopped)Reset(true);throw;}
-        finally{Busy=false;Changed?.Invoke();}
+        finally{Busy=false;if(paused)Pause();Changed?.Invoke();}
     }
 
     public void Revoke(Member member)
@@ -189,6 +191,7 @@ public sealed class FamilyHub : IDisposable
         if(Busy)return;
         if(File.Exists(manifest))File.Delete(manifest);
         Reset(true);
+        Left?.Invoke();
         Changed?.Invoke();
     }
     void Reset(bool forget)
@@ -196,6 +199,20 @@ public sealed class FamilyHub : IDisposable
         foreach(var member in members.ToArray())Drop(member,forget);
         Board=null;Host=false;id="";
     }
-    public void Wake(){foreach(var m in members.ToArray())m.Link.Wake();}
+    // Closing a background session must not forget a device's F1 binding.
+    public void Pause()
+    {
+        paused=true;
+        if(!Busy)foreach(var m in members.ToArray())m.Link.Pause();
+    }
+    public void Wake()
+    {
+        bool resume=paused;
+        paused=false;
+        foreach(var m in members.ToArray()){
+            if(resume)_=m.Link.ResumeAsync();
+            m.Link.Wake();
+        }
+    }
     public void Dispose(){stopped=true;Reset(false);}
 }

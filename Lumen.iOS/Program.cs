@@ -32,6 +32,7 @@ public static class Program
             Volatile.Write(ref wifiName, name);
         };
         Wifi.Start();
+        using var familyTransfer = new FamilyBackgroundTransfer();
         UIApplication.Main(args, null, typeof(AppDelegate));
     }
 }

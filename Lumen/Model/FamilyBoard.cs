@@ -33,6 +33,18 @@ public sealed class FamilyBoard
     public event Action? Changed;
     public event Action<string>? Error;
 
+    // Include forwarded edits and replies until the sender acknowledges them.
+    // Idle catalogue polling alone never qualifies for extra execution time.
+    public bool HasPendingTransfers
+    {
+        get
+        {
+            lock (gate)
+                return links.Values.Any(link => link.Connected &&
+                    (link.Pending.Count != 0 || link.Results.Count != 0));
+        }
+    }
+
     // Deliberately separate from Entry. No private fields can flow through the wire codec.
     sealed record Fields(string Name, decimal Amount, string Date, string Period, bool Active)
     {

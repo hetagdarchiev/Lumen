@@ -63,6 +63,7 @@ public sealed partial class LumenView
             if(index<0||Code==Codes[index])return;
             try{
                 L10n.Set(dataFolder,Codes[index]);
+                FamilyBackground.Current?.LanguageChanged();
                 if(TopLevel.GetTopLevel(this) is Window window)window.Title=Tr("Люмен");
                 toast.IsVisible=false;lastAlert="";Refresh();
             }catch(Exception e){Alert(e.Message);}
