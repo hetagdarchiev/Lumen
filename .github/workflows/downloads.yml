@@ -6,6 +6,10 @@ on:
         description: Numeric release ID in this repository
         type: string
         required: true
+      assets:
+        description: Optional map of package filenames to asset IDs for a draft
+        type: string
+        required: false
       manifest_sha256:
         description: SHA-256 of the local SHA256SUMS.txt before uploading
         type: string
@@ -42,6 +46,7 @@ jobs:
           persist-credentials: false
       - name: Fetch and verify the exact package
         env:
+          ASSETS: ${{ inputs.assets }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ inputs.release_id }}
           EXPECTED_HASH: ${{ inputs.manifest_sha256 }}

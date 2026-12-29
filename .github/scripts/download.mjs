@@ -13,29 +13,32 @@ async function fetchFile(path, limit) {
   const headers = { Authorization: 'Bearer ' + GH_TOKEN,
     Accept: path.startsWith('assets/') ? 'application/octet-stream' : 'application/vnd.github+json' }
   const response = await fetch(endpoint + path, { headers, signal: AbortSignal.timeout(120000) })
-  if (!response.ok) throw Error('GitHub release fetch returned HTTP ' + response.status)
+  if (!response.ok) throw Error('GitHub ' + (path.startsWith('assets/') ? 'asset' : 'release') + ' fetch returned HTTP ' + response.status)
   assert.ok(Number(response.headers.get('content-length')) <= limit)
   const data = Buffer.from(await response.arrayBuffer())
   assert.ok(data.length > 0 && data.length <= limit)
   return data
 }
 
-const release = JSON.parse((await fetchFile(RELEASE_ID, 2 ** 20)).toString())
-assert.equal(String(release.id), RELEASE_ID)
-assert.match(release.tag_name, /^v\d+\.\d+\.\d+$/)
+// GitHub only lists draft releases for accounts with push access. A maintainer can
+// supply numeric IDs instead. This job only requests read access to release assets.
+const ids = Object.create(null)
+if (process.env.ASSETS) {
+  Object.assign(ids, JSON.parse(process.env.ASSETS))
+} else {
+  const release = JSON.parse((await fetchFile(RELEASE_ID, 2 ** 20)).toString())
+  assert.equal(String(release.id), RELEASE_ID)
+  for (const entry of release.assets) if (entry.state === 'uploaded') ids[entry.name] = entry.id
+}
 async function asset(name, limit) {
-  const entry = release.assets.find(item => item.name === name)
-  assert.ok(entry && Number.isSafeInteger(entry.id) && entry.state === 'uploaded')
-  assert.ok(entry.size <= limit)
-  const data = await fetchFile('assets/' + entry.id, limit)
-  assert.equal(data.length, entry.size)
-  assert.equal('sha256:' + digest(data), entry.digest)
-  return data
+  assert.ok(Number.isSafeInteger(ids[name]) && ids[name] > 0)
+  return fetchFile('assets/' + ids[name], limit)
 }
 
 const manifest = await asset('SHA256SUMS.txt', 65536)
 assert.equal(digest(manifest), EXPECTED_HASH.toLowerCase(), 'Manifest mismatch')
-const filename = 'Lumen-' + release.tag_name.slice(1) + '-' + PLATFORM
+const filename = Object.keys(ids).find(name => /^Lumen-\d+\.\d+\.\d+-/.test(name) && name.endsWith('-' + PLATFORM))
+assert.ok(filename)
 const rows = manifest.toString('utf8').trimEnd().split(/\r?\n/).filter(line => line.slice(64) === '  ' + filename)
 assert.equal(rows.length, 1)
 const bytes = await asset(filename, 256 * 1024 * 1024)
