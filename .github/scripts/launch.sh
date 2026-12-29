@@ -70,6 +70,9 @@ for n in 1 2; do
   echo "Launch $n reached a native window in $((SECONDS-started)) s including test overhead"
   sleep 3
   kill -0 "$pid"
+  if [[ "$RUNNER_OS" == macOS && "${LUMEN_INSPECT_SAMPLE:-}" == 1 ]]; then
+    "$RUNNER_TEMP/check-mac-window" "$pid" "$n"
+  fi
   for _ in {1..40}; do
     kill -0 "$pid"
     if [[ -e "$PWD/Lumen" ]]; then echo "Unexpected data in working directory"; exit 1; fi

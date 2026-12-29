@@ -1,0 +1,57 @@
+name: Check the macOS sample dashboard
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published release version without the v prefix
+        type: string
+        required: true
+      manifest_sha256:
+        description: SHA-256 of SHA256SUMS.txt before uploading the release
+        type: string
+        required: true
+      machine:
+        description: Mac used to verify the application window
+        type: choice
+        options: [macos-26-intel, macos-26, macos-15]
+        default: macos-26-intel
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ inputs.machine == 'macos-26' && 'macos-26' || inputs.machine == 'macos-15' && 'macos-15' || 'macos-26-intel' }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Verify the public download and start with an empty user profile
+        env:
+          VERSION: ${{ inputs.version }}
+          EXPECTED_HASH: ${{ inputs.manifest_sha256 }}
+          PLATFORM: ${{ inputs.machine == 'macos-26-intel' && 'macOS-Intel.zip' || 'macOS-Apple-Silicon.zip' }}
+          LUMEN_INSPECT_SAMPLE: '1'
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          case "$PLATFORM" in
+            macOS-Apple-Silicon.zip) test "$(uname -m)" = arm64 ;;
+            macOS-Intel.zip) test "$(uname -m)" = x86_64 ;;
+            *) exit 1 ;;
+          esac
+          node .github/scripts/download.mjs
+          ditto -x -k Lumen.zip .
+          test "$(plutil -extract CFBundleIdentifier raw Lumen.app/Contents/Info.plist)" = app.lumen.desktop
+          bash .github/scripts/launch.sh
+          for n in 1 2; do test -s "$RUNNER_TEMP/Lumen-mac-$n.png"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-mac-samples
+          path: |
+            ${{ runner.temp }}/Lumen-mac-1.png
+            ${{ runner.temp }}/Lumen-mac-2.png
+          if-no-files-found: error
+          retention-days: 3
