@@ -30,17 +30,26 @@ public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.Ap
         NativeFeatures.Biometrics=new PhoneBiometrics(this);
         NativeFeatures.Camera=Capture;
         NativeFeatures.ReadReceipt=OfflineOcr.Read;
-        NativeFeatures.PrepareMobile=vault=>
-        {
-            family = AndroidFamily.Get(vault);
-            family.Attach(this);
-            Alerts.Schedule = family.ScheduleAsync;
-            if(started)family.Foreground(this);
-        };
+        NativeFeatures.PrepareMobile=PrepareMobile;
         base.OnCreate(savedInstanceState);
+        // Avalonia can reuse its existing main view after Android removes this
+        // task from Recents. The vault was already opened, so PrepareMobile
+        // will not run again. Reattach to the session before OnStart.
+        if(family==null && NativeFeatures.Root?.View!=null && FamilyBackground.Current is AndroidFamily existing)
+            AttachFamily(existing);
         QuickWidget.Refresh(this);
         if(savedInstanceState==null)QuickWidget.Open(Intent);
         if(System.OperatingSystem.IsAndroidVersionAtLeast(33))SetRecentsScreenshotEnabled(false);
+    }
+
+    void PrepareMobile(LocalVault vault)=>AttachFamily(AndroidFamily.Get(vault));
+
+    void AttachFamily(AndroidFamily session)
+    {
+        family=session;
+        session.Attach(this);
+        Alerts.Schedule=session.ScheduleAsync;
+        if(started)session.Foreground(this);
     }
 
     protected override void OnNewIntent(Intent? intent)
@@ -83,6 +92,14 @@ public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.Ap
         pending?.TrySetResult(false);
         capture?.TrySetResult(null);
         family?.Detach(this);
+        // The foreground service can outlive an activity. Do not retain it
+        // through delegates, or clear hooks already set by a new instance.
+        if(ReferenceEquals(NativeFeatures.PrepareMobile?.Target,this))
+        {
+            NativeFeatures.PrepareMobile=null;
+            NativeFeatures.Camera=null;
+            NativeFeatures.Biometrics=null;
+        }
         base.OnDestroy();
     }
 
