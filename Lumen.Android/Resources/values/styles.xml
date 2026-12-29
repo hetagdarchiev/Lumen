@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="LumenTheme" parent="@style/LumenBaseTheme" />
+  <style name="LumenBaseTheme" parent="@style/Theme.AppCompat.NoActionBar">
+    <item name="android:windowBackground">#0A111C</item>
+    <item name="android:statusBarColor">#0A111C</item>
+    <item name="android:navigationBarColor">#0A111C</item>
+    <item name="android:colorAccent">#61DECB</item>
+    <item name="android:windowNoTitle">true</item>
+  </style>
+</resources>

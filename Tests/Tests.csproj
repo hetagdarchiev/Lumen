@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net9.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><OutputType>Exe</OutputType></PropertyGroup>
+ <ItemGroup><PackageReference Include="Avalonia.Headless" Version="11.3.8"/><PackageReference Include="Avalonia.Skia" Version="11.3.8"/><ProjectReference Include="../Lumen/Lumen.csproj"/></ItemGroup>
+</Project>

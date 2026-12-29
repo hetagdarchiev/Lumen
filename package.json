@@ -1,0 +1,7 @@
+{
+  "name": "lumen-build-tools",
+  "private": true,
+  "dependencies": {
+    "sharp": "0.35.6"
+  }
+}

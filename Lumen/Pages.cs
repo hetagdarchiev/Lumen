@@ -1,0 +1,181 @@
+namespace Lumen;
+public sealed partial class LumenView
+{
+    Control Metric(string label,string value,string color){
+        var box=Card(Col(6,T(label,mobile?12.5:14,muted,510),T(value,mobile?(value.Length>10?13:15):value.Length>12?19:24,color,680,true)),mobile?11:20);
+        box.CornerRadius=new(mobile?15:19);return box;
+    }
+    Control Metrics(IEnumerable<Entry> entries){
+        var a=Total(entries,"in");var b=Total(entries,"out");
+        return Equal(mobile?7:16,Metric("Доходы",Money(a),green),Metric("Расходы",Money(b),coral),Metric("Разница",Money(a-b),ink));
+    }
+    Control Tabs(params string[] labels)=>Equal(5,labels.Select((s,i)=>(Control)Tap(Center(T(s,mobile?12:14,i==filter?accent:muted,570)),()=>{filter=i;limit=60;Refresh();},i==filter?smallBg:field,39,2)).ToArray());
+    Control Records(){
+        var values=showAll?tx:monthTx;
+        var toolbar=Col(13,Tabs("Все","Расходы","Доходы"));
+        var check=new CheckBox{Content="Все даты",IsChecked=showAll,FontSize=14,Foreground=B(ink)};
+        check.IsCheckedChanged+=(_,_)=>{showAll=check.IsChecked==true;Refresh();};
+        var possible=new[]{"Все категории"}.Concat(tx.Select(t=>t.Category).Distinct().Order()).ToArray();
+        var cats=Select(possible,Math.Max(0,Array.IndexOf(possible,category)));
+        cats.SelectionChanged+=(_,_)=>{category=cats.SelectedIndex>0?possible[cats.SelectedIndex]:"";Refresh();};
+        toolbar.Children.Add(Across("*,14,Auto",cats,Gap(),check));
+        return Col(15,Metrics(values),Card(Col(15,toolbar,FindList(()=>values.Where(t=>
+            (filter==0||t.Type==(filter==1?"out":"in"))&&(category==""||category==t.Category)),Operation,"tx"))));
+    }
+    Control ToDo(){
+        var done=tasks.Count(t=>t.Done);
+        return Card(Col(15,Heading("Мои задачи",T($"{done} из {tasks.Count} готово",13,muted)),Progress(done/(double)Math.Max(1,tasks.Count),accent),
+            Tabs("Все","Сегодня","В работе","Готово"),FindList(()=>tasks.Where(t=>filter switch{1=>Date(t)==Today,2=>!t.Done,3=>t.Done,_=>true}).OrderBy(t=>t.Done),x=>TaskRow(x,false),"tasks")));
+    }
+    Control FindList(Func<IEnumerable<Entry>> source,Func<Entry,Control> row,string kind){
+        var search=Input(query,kind=="tx"?"Найти операцию":"Найти задачу",200);
+        var output=new ContentControl{HorizontalContentAlignment=H.Stretch};
+        void Draw(){
+            var items=source().Where(t=>(t.Name+" "+t.Category+" "+t.Note).Contains(query,StringComparison.CurrentCultureIgnoreCase)).Take(limit+1).ToList();
+            var list=Col(9,ListRows(items.Take(limit).Select(row),()=>Edit(kind)));
+            if(items.Count>limit)list.Children.Add(Soft("Показать ещё",()=>{limit+=60;Draw();}));
+            output.Content=list;
+        }
+        search.TextChanged+=(_,_)=>{if(query!=(search.Text??"")){query=search.Text??"";limit=60;Draw();}};
+        Draw();return Col(8,search,output);
+    }
+    Control Subscriptions(){
+        var current=subs.Where(t=>t.Active).ToList();
+        var cost=current.Sum(s=>s.Monthly);
+        var list=Col(15,Equal(mobile?7:16,Metric("В месяц",Money(cost),ink),Metric("В год",Money(cost*12),ink),Metric("Активные",current.Count.ToString(),accent)));
+        if(due.Count>0)list.Children.Add(Tap(Row(10,Glyph("BellRing",accent),T($"Требуют внимания · {due.Count}",15,accent,550)),Reminders,smallBg,52,15));
+        var active=subs.Where(s=>filter==0||s.Active==(filter==1)).ToList();
+        var rows=Col(10,Tabs("Все","Активные","Неактивные"),ListRows(active.Take(limit).Select(s=>SubRow(s,false)),()=>Edit("subs")));
+        if(active.Count>limit)rows.Children.Add(Soft("Показать ещё",()=>{limit+=60;Refresh();}));
+        if(current.Count>0)rows.Children.Add(Soft("Напоминания в календарь",Ics));
+        list.Children.Add(Card(rows));list.Children.Add(T("Для недельных подписок учитываются 52 платежа в год. Отмену и оплату выполняйте в самом сервисе.",13,muted,440,true));return list;
+    }
+    Control CalendarPage(){
+        var start=new DateTime(date.Year,date.Month,1);
+        var first=start.AddDays(-((int)start.DayOfWeek+6)%7);
+        void Move(int num){date=date.AddMonths(num);Refresh();}
+        var top=Across("*,Auto",Tap(Row(6,T(MonthText(date),mobile?16:19,ink,630),Glyph("ChevronDown",muted,16)),()=>ChooseMonth(true),null,42,0),
+          Row(1,IconBtn("ChevronLeft",()=>Move(-1),"Назад",size:30),Tap(Center(T("Сегодня",13,accent,550)),()=>{date=Today;Refresh();},smallBg,34,8),IconBtn("ChevronRight",()=>Move(1),"Вперёд",size:30)));
+        var grid=Col(6,top,Equal(2,Week.Select(t=>(Control)Center(T(t,13,muted))).ToArray()));
+        var map=all.Where(e=>e.Kind!="subs"||e.Active).ToLookup(t=>t.Date);
+        for(int w=0;w<6;w++){
+            var row=first.AddDays(w*7);if(w>3&&row.Month!=start.Month)break;
+            var cells=new List<Control>();
+            for(int j=0;j<7;j++){
+                var d=row.AddDays(j);var cur=d==date;
+                var days=map[Iso(d)].Select(e=>e.Kind).Distinct();
+                var dots=Row(3);dots.Height=5;
+                foreach(var kind in days)dots.Children.Add(new Border{Width=5,Height=5,CornerRadius=new(3),Background=B(cur?contrast:kind=="tx"?green:kind=="subs"?"#6EBAF6":"#C1A1FC")});
+                var cell=Tap(Center(Col(5,Center(T(d.Day.ToString(),14,cur?contrast:d.Month!=date.Month?muted:d==Today?accent:ink,cur||d==Today?710:500)),Center(dots))),()=>{date=d;Refresh();},cur?accent:d.Month!=date.Month?null:field,mobile?44:57,0);
+                cells.Add(cell);
+            }
+            grid.Children.Add(Equal(4,cells.ToArray()));
+        }
+        grid.Children.Add(Center(Row(11,T("● Задачи",12,"#AC93E7"),T("● Подписки",12,"#579FD6"),T("● Операции",12,green))));
+        var items=map[Iso(date)].OrderBy(e=>e.Time);
+        var schedule=Card(Col(10,Heading(DateText(date),IconBtn("Plus",AddMenu,"Добавить",field)),ListRows(items.Select(e=>e.Kind switch{"tx"=>(Control)Operation(e),"subs"=>SubRow(e,true),_=>TaskRow(e,true)}),()=>Edit("tasks",when:date))));
+        var calendar=Card(grid,mobile?12:20);
+        if(mobile)return Col(15,calendar,schedule);
+        calendar.VerticalAlignment=schedule.VerticalAlignment=V.Top;
+        return Across("1.45*,17,*",calendar,Gap(),schedule);
+    }
+    Border Progress(double value,string color){
+        var meter=new Border{Background=B(field),Height=6,CornerRadius=new(4),ClipToBounds=true};
+        var bar=new Border{Background=B(color),Height=6,CornerRadius=new(4),HorizontalAlignment=H.Left};
+        meter.SizeChanged+=(_,e)=>bar.Width=Math.Max(0,value*e.NewSize.Width);
+        meter.Child=bar;return meter;
+    }
+    Control Analytics(){
+        var breakdown=Col(12,Heading("За месяц"),Tabs("Расходы","Доходы"));
+        string type=filter==0?"out":"in";var total=Total(monthTx,type);
+        foreach(var group in monthTx.Where(t=>t.Type==type).GroupBy(t=>t.Category).OrderByDescending(g=>g.Sum(e=>e.Amount))){
+            var part=group.Sum(t=>t.Amount);
+            var pct=(double)(part/total);
+            var desc=Across("*,Auto",T(group.Key,14),T(Money(part)+"  ·  "+pct.ToString("P0",Ru),13,muted,530));
+            breakdown.Children.Add(Tap(Col(9,desc,Progress(pct,filter==0?"#B197EB":green)),()=>{category=group.Key;page=1;filter=type=="in"?2:1;query="";showAll=false;Refresh(true);},null,48,0));
+        }
+        if(total==0)breakdown.Children.Add(Empty("ChartSpline","Пока нет операций за месяц"));
+        return Col(16,Metrics(monthTx),Chart(),Card(breakdown));
+    }
+    Control Chart(){
+        var selector=Select(mobile?["12 мес.","6 мес.","30 дней","7 дней"]:["12 месяцев","6 месяцев","30 дней","7 дней"],range);
+        selector.Width=mobile?109:140;selector.FontSize=13;selector.MinHeight=35;selector.Height=35;selector.Padding=new(10,5);
+        selector.SelectionChanged+=(_,_)=>{if(selector.SelectedIndex>=0&&range!=selector.SelectedIndex){range=selector.SelectedIndex;Refresh();}};
+        bool calendar=range<2;int n=new[]{12,6,30,7}[range];
+        var end=month.Year==Today.Year&&month.Month==Today.Month?Today:month.AddMonths(1).AddDays(-1);
+        var grouped=tx.ToLookup(t=>calendar?t.Date[..7]:t.Date);
+        var labels=new List<string>();var income=new List<decimal>();var expenses=new List<decimal>();
+        for(int i=1-n;i<=0;i++){
+            var d=calendar?month.AddMonths(i):end.AddDays(i);
+            labels.Add(calendar?Months[d.Month-1]:d.Day+" "+Months[d.Month-1].ToLower(Ru));
+            var values=grouped[calendar?Iso(d)[..7]:Iso(d)];
+            income.Add(Total(values,"in"));expenses.Add(Total(values,"out"));
+        }
+        var label=T("●  Доходы",13,green,520);var exp=T("●  Расходы",13,coral,520);
+        var legend=Row(18,label,exp);
+        var head=Heading(mobile&&Bounds.Width<385?"Динамика":"Динамика финансов",selector);
+        Control display=income.Max()+expenses.Max()==0?Empty("ChartSpline","За этот период операций нет",()=>Edit("tx")):
+          new Trend(income,expenses,labels,ShortMoney,green,coral,muted,line,(i)=>{
+            label.Text="●  Доходы"+(i<0?"":"  "+Money(income[i]));exp.Text="●  Расходы"+(i<0?"":"  "+Money(expenses[i]));
+          });
+        var result=Card(Down("Auto,9,Auto,18,*",head,Gap(),legend,Gap(),display));
+        result.Height=mobile?275:page==5?375:330;return result;
+    }
+}
+
+internal sealed class Trend:Control
+{
+    readonly List<decimal> a,b;
+    readonly List<string> labels;
+    readonly Func<decimal,string> fmt;
+    readonly string green,red,muted,line;
+    readonly double step;
+    int selected=-1;
+    public Trend(List<decimal> a,List<decimal> b,List<string> labels,Func<decimal,string> fmt,string green,string red,string muted,string line,Action<int> hover){
+        this.a=a;this.b=b;this.fmt=fmt;this.labels=labels;this.green=green;this.red=red;this.muted=muted;this.line=line;
+        var raw=(double)Math.Max(a.Max(),b.Max())/4;
+        var unit=Math.Pow(10,Math.Floor(Math.Log10(raw)));
+        step=new[]{1,1.25,1.5,2,2.5,3,4,5,6,7.5,8,9,10}.FirstOrDefault(n=>n*unit>=raw,10)*unit;
+        void Set(double x){selected=Math.Clamp((int)Math.Round((x-55)/Math.Max(1,Bounds.Width-71)*(a.Count-1)),0,a.Count-1);hover(selected);InvalidateVisual();}
+        PointerMoved+=(_,e)=>Set(e.GetPosition(this).X);
+        PointerPressed+=(_,e)=>Set(e.GetPosition(this).X);
+        PointerExited+=(_,_)=>{selected=-1;hover(-1);InvalidateVisual();};
+    }
+    public override void Render(DrawingContext dc){
+        base.Render(dc);
+        dc.DrawRectangle(Brushes.Transparent,null,new Rect(Bounds.Size));
+        double w=Bounds.Width-71,h=Bounds.Height-37;
+        if(w<30||h<24)return;
+        var gridPen=new Pen(Brush.Parse(line),1,new DashStyle([4,3],0));
+        void Text(string s,double x,double y,bool center=false){
+            var t=new FormattedText(s,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,Typeface.Default,Bounds.Width>440?12:10.5,Brush.Parse(muted));
+            dc.DrawText(t,new Point(center?x-t.Width/2:x,y-t.Height/2));
+        }
+        for(int n=0;n<5;n++){var y=10+h*n/4;
+            dc.DrawLine(gridPen,new Point(55,y),new Point(w+55,y));Text(fmt((decimal)(step*(4-n))),0,y);}
+        double dx=w/(a.Count-1);
+        int tick=(int)Math.Ceiling((labels[0].Length>3?47:33)/dx);
+        for(int i=0;i<a.Count;i++){
+            if(i==a.Count-1||i%tick==0&&a.Count-1-i>=tick)Text(labels[i],55+i*dx,h+29,true);
+        }
+        if(selected>=0)dc.DrawLine(gridPen,new Point(55+dx*selected,10),new Point(55+dx*selected,h+10));
+        void Trace(List<decimal> v,string color){
+            var brush=Brush.Parse(color);
+            Point At(int i)=>new Point(55+dx*i,10+h*(1-(double)v[i]/(4*step)));
+            StreamGeometry Curve(bool fill){
+                var path=new StreamGeometry();using var c=path.Open();c.BeginFigure(At(0),fill);
+                for(int i=1;i<v.Count;i++){
+                    var prev=At(i-1);var pt=At(i);
+                    c.CubicBezierTo(new Point(prev.X+dx*.42,prev.Y),new Point(pt.X-dx*.42,pt.Y),pt);
+                }
+                if(fill){c.LineTo(new Point(55+w,10+h));c.LineTo(new Point(55,10+h));}
+                c.EndFigure(fill);return path;
+            }
+            var gradient=new LinearGradientBrush{StartPoint=new RelativePoint(0,0,RelativeUnit.Relative),EndPoint=new RelativePoint(0,1,RelativeUnit.Relative),
+                GradientStops={new GradientStop(Color.Parse("#39"+color[1..]),0),new GradientStop(Color.Parse("#00"+color[1..]),1)}};
+            dc.DrawGeometry(gradient,null,Curve(true));dc.DrawGeometry(null,new Pen(brush,2.5),Curve(false));
+            dc.DrawEllipse(brush,null,At(selected<0?v.Count-1:selected),3.3,3.3);
+        }
+        Trace(a,green);Trace(b,red);
+    }
+}

@@ -1,0 +1,244 @@
+global using Avalonia;
+global using Avalonia.Controls;
+global using Avalonia.Controls.Primitives;
+global using Avalonia.Layout;
+global using Avalonia.Media;
+global using Avalonia.Media.Imaging;
+global using Avalonia.Platform;
+global using Avalonia.Threading;
+global using System.Globalization;
+global using H = Avalonia.Layout.HorizontalAlignment;
+global using V = Avalonia.Layout.VerticalAlignment;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Themes.Fluent;
+using Avalonia.Styling;
+using Avalonia.Input;
+using Avalonia.Automation;
+
+namespace Lumen;
+
+public sealed class App : Application
+{
+    public static Func<string,byte[]>? QrCode {get;set;}
+    public override void Initialize()
+    {
+        Styles.Add(new FluentTheme());
+        RequestedThemeVariant=ThemeVariant.Dark;
+    }
+    public override void OnFrameworkInitializationCompleted()
+    {
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("ru-RU");
+        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.DefaultThreadCurrentCulture;
+        var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Lumen");
+        Control root;
+        try { root=new LumenView(folder); }
+        catch(Exception e)
+        {
+            root=new TextBlock {Text="Не удалось открыть хранилище Люмена. Данные не перезаписаны.\n"+e.Message,TextWrapping=TextWrapping.Wrap,Margin=new(28)};
+        }
+        if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            var win=new Window{
+                Title="Люмен",Content=root,Width=1250,Height=820,MinWidth=355,MinHeight=470,
+                WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Brush.Parse("#0B111C"),
+                Icon=new WindowIcon(AssetLoader.Open(new Uri("avares://Lumen/Assets/icon.png")))
+            };
+            var screen=win.Screens.Primary;
+            if(screen!=null){
+                win.Width=Math.Min(win.Width,screen.WorkingArea.Width/screen.Scaling*.95);
+                win.Height=Math.Min(win.Height,screen.WorkingArea.Height/screen.Scaling*.94);
+            }
+            desktop.MainWindow=win;
+            desktop.Exit+=(_,_)=> (root as LumenView)?.CloseApp();
+        }
+        else if(ApplicationLifetime is ISingleViewApplicationLifetime single) single.MainView=root;
+        base.OnFrameworkInitializationCompleted();
+    }
+}
+
+public sealed partial class LumenView : UserControl
+{
+    readonly Ledger ledger;
+    readonly LanSync sync;
+    readonly Grid stage = new();
+    readonly ContentControl frame=new(){HorizontalContentAlignment=H.Stretch,VerticalContentAlignment=V.Stretch};
+    readonly Border shade=new(){Background=Brush.Parse("#A8030912"),IsVisible=false,Padding=new(12)};
+    readonly Border toast=new(){IsVisible=false,HorizontalAlignment=H.Center,VerticalAlignment=V.Bottom,CornerRadius=new(15),Margin=new(14,12,14,92),Padding=new(16,12),IsHitTestVisible=false};
+    readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(45)};
+    static readonly CultureInfo Ru=CultureInfo.GetCultureInfo("ru-RU");
+    static readonly string[] Titles=["Обзор","Операции","Подписки","Задачи","Календарь","Аналитика","Настройки"];
+    static readonly string[] NavIcons=["LayoutGrid","ArrowRightLeft","Layers","SquareCheckBig","CalendarDays","ChartSpline","Settings"];
+    static readonly string[] Week=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+    static readonly string[] Months=["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];
+    static readonly string[] Marks=["₽","$","€","₸","Br","₴","₾","сум"];
+    static readonly string[] Units=["RUB","USD","EUR","KZT","BYN","UAH","GEL","UZS"];
+    static readonly Bitmap Mark=new(AssetLoader.Open(new Uri("avares://Lumen/Assets/mark.png")));
+    static readonly Bitmap Photo=new(AssetLoader.Open(new Uri("avares://Lumen/Assets/aurora.webp")));
+    static readonly Dictionary<string,Geometry> Shapes=new();
+    static DateTime Today=>DateTime.Today;
+    static string Iso(DateTime day)=>day.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+    static string DateText(DateTime day)=>day==Today?"Сегодня":day==Today.AddDays(1)?"Завтра":day==Today.AddDays(-1)?"Вчера":day.ToString(day.Year==Today.Year?"d MMMM":"d MMMM yyyy",Ru);
+    static string MonthText(DateTime day)=>Ru.TextInfo.ToTitleCase(day.ToString("MMMM yyyy",Ru));
+    static DateTime Date(Entry item)=>DateTime.ParseExact(item.Date,"yyyy-MM-dd",CultureInfo.InvariantCulture);
+    static int Until(Entry item)=>(Date(item)-Today).Days;
+    static string ActionText(Entry item)=>item.Action switch {"cancel"=>"Отменить","renew"=>"Продлить",_=>"Решить, продлевать ли"};
+    static string Unit(Entry e)=>e.Period switch {"year"=>"год","week"=>"нед.","quarter"=>"кв.",_=>"мес."};
+    Profile prefs=null!;
+    List<Entry> all=[];
+    List<Entry> tx=[];
+    List<Entry> monthTx=[];
+    List<Entry> subs=[];
+    List<Entry> tasks=[];
+    List<Entry> due=[];
+    DateTime month=new(Today.Year,Today.Month,1), date=Today, day=Today, lastDay=Today;
+    int page,layout=-1,filter,range,limit=60;
+    bool mobile=>layout==0;
+    bool slim=>layout<2;
+    bool dark=>prefs.Theme!="light";
+    bool showAll;
+    string query="",category="";
+    string ink=>dark?"#F2F6FB":"#192835";
+    string muted=>dark?"#A1B0C5":"#586C81";
+    string card=>dark?"#152030":"#FCFEFF";
+    string line=>dark?"#27374A":"#DCE5EC";
+    string field=>dark?"#1D2A3D":"#EEF4F8";
+    string back=>dark?"#0B121C":"#EAF1F6";
+    string accent=>prefs.Accent switch {"blue"=>dark?"#80C8FF":"#2365BE","lilac"=>dark?"#BEA7FF":"#7953B8","amber"=>dark?"#FFCC7D":"#9A5E0F",_=>dark?"#61E5CB":"#068273"};
+    string contrast=>dark?"#092B27":"#FFFFFF";
+    string green=>dark?"#60E7BE":"#068165";
+    string coral=>dark?"#FF9384":"#C45043";
+    string smallBg=>"\u0023"+(dark?"21":"18")+accent[1..];
+    string currency=>Marks[Math.Max(0,Array.IndexOf(Units,prefs.Currency))];
+    string Money(decimal v)=>prefs.Privacy?"•••••":v.ToString("#,##0.##",Ru)+" "+currency;
+    string ShortMoney(decimal v)=>prefs.Privacy?"•••••":v>=1000000000?(v/1000000000).ToString("0.#",Ru)+" млрд":v>=1000000?(v/1000000).ToString("0.#",Ru)+" млн":v>=1000?(v/1000).ToString("0.#",Ru)+" тыс.":v.ToString("0.##",Ru);
+    public LumenView(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        alertConfig=Path.Combine(folder,"alerts.enabled");
+        alertsEnabled=File.Exists(alertConfig);
+        ledger=new Ledger(folder);
+        sync=new LanSync(folder,ledger.Snapshot,async json=>{
+            if(ledger.Merge(json))await Dispatcher.UIThread.InvokeAsync(()=>{ Refresh(); NotifyDue(); });
+        });
+        sync.Changed+=()=>Dispatcher.UIThread.Post(()=>{if(pairStatus!=null)pairStatus.Text=sync.Status;if(page==6)Refresh();});
+        Content=stage;
+        stage.Children.Add(frame);stage.Children.Add(shade);stage.Children.Add(toast);
+        SizeChanged+=(_,e)=>{
+            int n=e.NewSize.Width<760?0:e.NewSize.Width<1050?1:2;
+            if(layout!=n){layout=n;Refresh();}
+            if(shade.Child is Border box)box.MaxHeight=Math.Max(230,e.NewSize.Height-40);
+        };
+        KeyDown+=(_,e)=>{if(e.Key==Key.Escape&&shade.IsVisible){HideModal();e.Handled=true;}};
+        AttachedToVisualTree+=(_,_)=>{
+            if(TopLevel.GetTopLevel(this) is {} top){
+                if(top.InsetsManager is {} im){
+                    if(OperatingSystem.IsAndroid()) im.DisplayEdgeToEdgePreference=false;
+                    if(OperatingSystem.IsIOS()){
+                        Padding=im.SafeAreaPadding;
+                        im.SafeAreaChanged+=(_,a)=>Padding=a.SafeAreaPadding;
+                    }
+                }
+                top.BackRequested+=(_,args)=>{
+                    if(shade.IsVisible){HideModal();args.Handled=true;}
+                    else if(page!=0){Go(0);args.Handled=true;}
+                };
+            }
+            if(!started){ started=true; timer.Start(); Begin(); }
+        };
+        timer.Tick+=(_,_)=>{
+            if(lastDay!=Today){
+                if(day==lastDay)day=Today;
+                if(date==lastDay)date=Today;
+                if(month==new DateTime(lastDay.Year,lastDay.Month,1))month=new(Today.Year,Today.Month,1);
+                lastDay=Today;Refresh();
+            }
+            NotifyDue();
+        };
+    }
+    bool started;
+    async void Begin(){try{await sync.ResumeAsync(); NotifyDue();}catch(Exception ex){Alert(ex.Message);}}
+    public void CloseApp(){timer.Stop();sync.Dispose();}
+    string lastAlert="";
+    void NotifyDue(){
+        var real=due.Where(s=>!s.Id.StartsWith("demo-")).ToList();
+        var key=Iso(Today)+string.Join(",",real.Select(s=>s.Id+s.Date+s.Action));
+        if(real.Count>0&&key!=lastAlert)Alert(real.Count==1?ActionText(real[0])+" · "+real[0].Name:"Подписки требуют внимания · "+real.Count,6500);
+        lastAlert=key;
+    }
+    static IBrush B(string hex)=>Brush.Parse(hex);
+    TextBlock T(string s,double size=15,string? color=null,int weight=450,bool wrap=false)=>new(){
+        Text=s,FontSize=size,FontWeight=weight>=700?FontWeight.Bold:weight>=570?FontWeight.SemiBold:weight>=490?FontWeight.Medium:FontWeight.Normal,Foreground=B(color??ink),VerticalAlignment=V.Center,
+        TextTrimming=wrap?TextTrimming.None:TextTrimming.CharacterEllipsis,TextWrapping=wrap?TextWrapping.Wrap:TextWrapping.NoWrap
+    };
+    static TControl Center<TControl>(TControl el) where TControl:Control {el.HorizontalAlignment=H.Center;el.VerticalAlignment=V.Center;return el;}
+    static StackPanel Stack(Orientation o,double gap,params Control[] c){
+        var v=new StackPanel{Spacing=gap,Orientation=o,VerticalAlignment=o==Orientation.Horizontal?V.Center:V.Stretch};
+        foreach(var x in c)v.Children.Add(x);return v;
+    }
+    static StackPanel Col(double gap,params Control[] c)=>Stack(Orientation.Vertical,gap,c);
+    static StackPanel Row(double gap,params Control[] c)=>Stack(Orientation.Horizontal,gap,c);
+    static Grid GridOf(string sizes,bool vertical,params Control[] children){
+        var g=new Grid();
+        if(vertical)g.RowDefinitions=new RowDefinitions(sizes);else g.ColumnDefinitions=new ColumnDefinitions(sizes);
+        for(int i=0;i<children.Length;i++){
+            if(vertical)Grid.SetRow(children[i],i);else Grid.SetColumn(children[i],i);
+            g.Children.Add(children[i]);
+        }
+        return g;
+    }
+    static Grid Across(string columns,params Control[] children)=>GridOf(columns,false,children);
+    static Grid Down(string rows,params Control[] children)=>GridOf(rows,true,children);
+    static Grid Equal(double gap,params Control[] children){
+        var g=Across(string.Join(",",children.Select(_=>"*")),children);
+        for(int i=0;i<children.Length;i++)children[i].Margin=new(i>0?gap/2:0,0,i+1<children.Length?gap/2:0,0);
+        return g;
+    }
+    static Border Box(Control c,string bg,double radius=15,double pad=0,string? border=null)=>new(){
+        Child=c,Background=B(bg),CornerRadius=new(radius),Padding=new(pad),BorderThickness=new(border==null?0:1),BorderBrush=border==null?null:B(border)
+    };
+    Border Card(Control c,int? pad=null)=>Box(c,card,mobile?19:22,pad??(mobile?17:23),line);
+    static Border Gap()=>new(){IsHitTestVisible=false};
+    Control Glyph(string name,string? color=null,double size=20)
+    {
+        if(!Shapes.TryGetValue(name,out var shape)){
+            try{shape=StreamGeometry.Parse(Icons.Paths[name]);}
+            catch{shape=StreamGeometry.Parse("M5 12L19 12 M12 5L12 19");}
+            Shapes[name]=shape;
+        }
+        var p=new Avalonia.Controls.Shapes.Path{Width=24,Height=24,Data=shape,Stroke=B(color??ink),StrokeThickness=1.85,StrokeLineCap=PenLineCap.Round};
+        return new Viewbox{Child=p,Height=size,Width=size,VerticalAlignment=V.Center};
+    }
+    Button Tap(Control content,Action click,string? bg=null,double height=42,double padding=10,double radius=12,string label="")
+    {
+        var b=new Button{Content=content,Background=bg==null?Brushes.Transparent:B(bg),Foreground=B(ink),Height=height>0?height:double.NaN,
+            HorizontalAlignment=H.Stretch,VerticalContentAlignment=V.Center,HorizontalContentAlignment=H.Stretch,
+            CornerRadius=new(radius),BorderThickness=new(0),Padding=new(padding,0),MinWidth=0,MinHeight=0};
+        if(label.Length>0){AutomationProperties.SetName(b,label);if(!mobile)ToolTip.SetTip(b,label);}
+        b.Click+=(_,_)=>{try{click();}catch(Exception ex){Alert(ex.Message);}};
+        return b;
+    }
+    Button IconBtn(string name,Action f,string label,string? bg=null,string? color=null,double size=40){
+        var b=Tap(Center(Glyph(name,color??muted,Math.Min(21,size*.57))),f,bg,size,0,size/2,label);
+        b.Width=size;return b;
+    }
+    Button Primary(string text,Action f,string icon="Plus")=>Tap(Center(Row(7,Glyph(icon,contrast,19),T(text,15,contrast,650))),f,accent,44,16,14);
+    Button Soft(string text,Action f)=>Tap(Center(T(text,14,ink,550)),f,field,40,13,12);
+    Button Link(string text,Action f)=>Tap(Center(T(text,14,accent,570)),f,null,32,5);
+    Control Heading(string title,Control? right=null)=>Across("*,Auto",T(title,mobile?18:20,ink,670),right??Gap());
+    Border Rule()=>new(){Height=1,Background=B(line)};
+    ScrollViewer Scroll(Control child)=>new(){Content=child,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalContentAlignment=H.Stretch};
+    int toastNo;
+    async void Alert(string msg,int ms=3200){
+        int n=++toastNo;toast.Background=B("#24364D");toast.Child=T(msg,14,"#FFFFFF",520,true);toast.IsVisible=true;
+        await Task.Delay(ms);if(n==toastNo)toast.IsVisible=false;
+    }
+    void HideModal(){shade.IsVisible=false;shade.Child=null;}
+    void Modal(string title,Control body){
+        var box=Card(Down("Auto,14,*",Heading(title,IconBtn("X",HideModal,"Закрыть",field,size:34)),Gap(),Scroll(body)),20);
+        box.MaxWidth=490;box.MaxHeight=Math.Max(230,Bounds.Height-40);box.VerticalAlignment=mobile?V.Bottom:V.Center;
+        box.HorizontalAlignment=H.Stretch;shade.Child=box;shade.IsVisible=true;
+    }
+    void Ask(string title,string text,string yes,Action f){
+        Modal(title,Col(18,T(text,15,muted,450,true),Equal(10,Soft("Назад",HideModal),Primary(yes,()=>{f();HideModal();Refresh();},"Check"))));
+    }
+}

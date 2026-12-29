@@ -1,0 +1,54 @@
+name: Lumen iOS
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DOTNET_INSTALL_DIR: ${{ github.workspace }}/.dotnet
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      AVALONIA_TELEMETRY_OPTOUT: '1'
+      DEVELOPER_DIR: /Applications/Xcode_16.2.app/Contents/Developer
+      PROJECT: Lumen.iOS/Lumen.iOS.csproj
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Install .NET for iOS
+        run: |
+          xcodebuild -version
+          dotnet --version
+          dotnet workload install ios --version 9.0.203
+      - name: Build for Apple Silicon simulator
+        run: |
+          dotnet build "$PROJECT" -c Debug -f net9.0-ios -r iossimulator-arm64
+          app="Lumen.iOS/bin/Debug/net9.0-ios/iossimulator-arm64/Lumen.iOS.app"
+          test -s "$app/Info.plist"
+          plutil -lint "$app/Info.plist"
+          ditto -c -k --keepParent "$app" Lumen-iOS-Simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-iOS-Simulator
+          path: Lumen-iOS-Simulator.zip
+          if-no-files-found: error
+      - name: Build unsigned application for iPhone
+        run: |
+          dotnet build "$PROJECT" -c Release -f net9.0-ios -r ios-arm64 \
+            -p:EnableCodeSigning=false -p:CodesignRequireProvisioningProfile=false
+          app="Lumen.iOS/bin/Release/net9.0-ios/ios-arm64/Lumen.iOS.app"
+          test -s "$app/Info.plist"
+          plutil -lint "$app/Info.plist"
+          ditto -c -k --keepParent "$app" Lumen-iOS-Unsigned.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-iOS-Unsigned
+          path: Lumen-iOS-Unsigned.zip
+          if-no-files-found: error

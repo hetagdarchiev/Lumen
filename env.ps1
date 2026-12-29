@@ -1,0 +1,8 @@
+$env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
+$env:DOTNET_NOLOGO='1'
+$env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE='1'
+$env:DOTNET_CLI_HOME=Join-Path $PSScriptRoot '../dotnethome'
+$env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE='1'
+$env:NUGET_PACKAGES=Join-Path $PSScriptRoot '../nuget'
+$env:NUGET_HTTP_CACHE_PATH=Join-Path $PSScriptRoot '../nucache'
+$env:AVALONIA_TELEMETRY_OPTOUT='1'

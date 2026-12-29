@@ -1,0 +1,35 @@
+using Lumen;
+using System.Diagnostics;
+var root=Path.Combine(AppContext.BaseDirectory,Guid.NewGuid().ToString("N"));
+string pc=Path.Combine(root,"desktop"), phone=Path.Combine(root,"phone");
+var a=new Ledger(pc);var b=new Ledger(phone);
+LanSync Link(Ledger db,string name)=>new(name,db.Snapshot,s=>{db.Merge(s);return Task.CompletedTask;},true);
+async Task Check(string title,Func<bool> ok){
+    var sw=Stopwatch.StartNew();
+    while(!ok()&&sw.ElapsedMilliseconds<8000)await Task.Delay(50);
+    if(!ok())throw new Exception(title);
+    Console.WriteLine(title+"  "+sw.ElapsedMilliseconds+" ms");
+}
+a.ClearExamples();
+var t=new Entry{Kind="tx",Name="Тест",Amount=290.50M};
+var sub=new Entry{Kind="subs",Name="Облако",Amount=1200M,Period="year",Date=DateTime.Today.AddDays(10).ToString("yyyy-MM-dd"),Lead=3};
+var task=new Entry{Kind="tasks",Name="Уведомление"};
+b.Save(task);a.Save(t);
+using var host=Link(a,pc);
+using var client=Link(b,phone);
+await host.StartHostAsync();
+await client.ConnectAsync(host.Code);
+await Check("Two existing records, demo removed",()=>a.Entries.Count==2&&a.Snapshot()==b.Snapshot());
+b.Save(sub);
+await Check("Subscription sync phone to desktop",()=>a.Entries.SingleOrDefault(x=>x.Id==sub.Id)?.Monthly==100M);
+if(Alerts.Plan(a.Entries).Length!=2)throw new Exception("Notification schedule");
+a.Delete(t.Id);
+await Check("Deletion desktop to phone",()=>b.Entries.All(x=>x.Id!=t.Id));
+client.Dispose();
+var p=b.Profile;p.Theme="light";b.Save(p);
+task.Done=true;a.Save(task);
+using var afterReboot=Link(b,phone);
+await afterReboot.ResumeAsync();
+await Check("Offline changes, paired reconnect, complete equality",()=>a.Profile.Theme=="light"&&b.Entries.First(x=>x.Id==task.Id).Done&&a.Snapshot()==b.Snapshot());
+host.Stop();afterReboot.Stop();
+if(new Ledger(pc).Snapshot()!=new Ledger(phone).Snapshot())throw new Exception("Persistence");
