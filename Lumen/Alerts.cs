@@ -8,6 +8,7 @@ public readonly record struct ScheduleResult(bool Success,string Text)
 
 public static class Alerts
 {
+    public static bool Private { get; set; }
     public static Func<List<Entry>, bool, Task<ScheduleResult>>? Schedule { get; set; }
 
     public static (DateTime At, string Title, string Body)[] Plan(List<Entry> entries)
@@ -29,7 +30,7 @@ public static class Alerts
                 var at = end.AddDays(-days).AddHours(9);
                 if (at <= now) continue;
                 var text = days == 0 ? Fmt("{0} · срок истекает сегодня",sub.Name) : Fmt("{0} · срок до {1}",sub.Name,end.ToString("d",Locale));
-                result.Add((at, title, text));
+                result.Add(Private ? (at,Tr("Люмен"),Tr("Проверьте подписки")) : (at, title, text));
             }
         }
         return result.OrderBy(x => x.At).Take(60).ToArray();

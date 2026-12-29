@@ -17,9 +17,9 @@ public abstract class FamilyBackground
     public event Action? Changed;
     bool running, pending;
 
-    protected FamilyBackground(string folder)
+    protected FamilyBackground(string folder, LocalVault? vault=null)
     {
-        Ledger = new Ledger(folder);
+        Ledger = new Ledger(folder,vault);
         Hub = new FamilyHub(folder, Ledger);
         Hub.Left += Stop;
     }

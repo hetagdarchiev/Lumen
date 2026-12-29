@@ -12,9 +12,10 @@ public sealed partial class LumenView
     string pairCode="",pairMode="";
     List<Entry> PersonalSubs()=>subs.Where(s=>s.Active&&!s.Id.StartsWith("demo-")).ToList();
     async void ScheduleIfNeeded(){
+        Alerts.Private=ledger.PrivateNotifications;
         if(!alertsEnabled||Alerts.Schedule==null)return;
         var entries=PersonalSubs();
-        var key=Code+Iso(Today)+string.Join(";",entries.Select(e=>e.Id+e.Name+e.Date+e.Action+e.Lead));
+        var key=Code+Alerts.Private+Iso(Today)+string.Join(";",entries.Select(e=>e.Id+e.Name+e.Date+e.Action+e.Lead));
         if(lastSchedule==key)return;
         lastSchedule=key;
         try{
@@ -63,28 +64,29 @@ public sealed partial class LumenView
             if(index<0||Code==Codes[index])return;
             try{
                 L10n.Set(dataFolder,Codes[index]);
+                NativeFeatures.LanguageChanged?.Invoke();
                 FamilyBackground.Current?.LanguageChanged();
                 if(TopLevel.GetTopLevel(this) is Window window)window.Title=Tr("Люмен");
                 toast.IsVisible=false;lastAlert="";Refresh();
             }catch(Exception e){Alert(e.Message);}
         };
-        var themes=Select([Tr("Тёмная"),Tr("Светлая")],dark?0:1);themes.Width=130;
-        themes.SelectionChanged+=(_,_)=>{if(themes.SelectedIndex>=0)Change(p=>p.Theme=themes.SelectedIndex==1?"light":"dark");};
-        var dots=Row(6);
-        foreach(var x in new[]{("mint","#65E3C9"),("blue","#80C8FF"),("lilac","#BEA7FF"),("amber","#FFCC7D")}){
-            var b=Tap(prefs.Accent==x.Item1?Center(Glyph("Check","#0D2A2A",18)):Gap(),()=>Change(p=>p.Accent=x.Item1),x.Item2,31,0,18);b.Width=31;dots.Children.Add(b);
-        }
-        var appearance=Card(Col(13,Heading(Tr("Оформление")),Field(Tr("Язык приложения"),language),T(Tr("Только на этом устройстве"),12,muted,450,true),Rule(),Across("*,Auto",T(Tr("Тема")),themes),Across("*,Auto",T(Tr("Акцент")),dots),Rule(),
-          ToggleSetting(Tr("Обложка с сиянием"),prefs.Wallpaper,(p,v)=>p.Wallpaper=v),
-          ToggleSetting(Tr("Компактные списки"),prefs.Compact,(p,v)=>p.Compact=v),ToggleSetting(Tr("Скрыть суммы"),prefs.Privacy,(p,v)=>p.Privacy=v)));
+        var appearance=AppearanceOptions(language,ToggleSetting);
         var devices=Card(Col(9,Heading(Tr("Устройства")),MenuItem("Wifi",Tr("Синхронизация"),LocalStatus(sync.Status),Pairing),Rule(),
+            MenuItem("Cloud",Tr("Через интернет"),cloud.Enabled?Tr(cloud.Status):Tr("Свой сервер · по желанию"),OnlinePanel),Rule(),
             FamilyPanel(),Rule(),MenuItem("UserRound",prefs.Name==""?Tr("Мой профиль"):prefs.Name,Tr("Имя и валюта · ")+prefs.Currency,ProfileEditor)));
         var list=Col(6,Heading(Tr("Данные")));
         if(prefs.Demo){list.Children.Add(MenuItem("Sparkles",Tr("Убрать примеры"),Tr("Сохранить свои записи"),Clean));list.Children.Add(Rule());}
-        list.Children.Add(MenuItem("Download",Tr("Сохранить копию"),Tr("Выгрузить записи в JSON"),()=>SaveFile("json",ledger.Export())));
+        if(ledger.Vault!=null){
+            list.Children.Add(MenuItem("LockKeyhole",Tr("Безопасность"),Tr("Шифрование и блокировка"),Security));
+            list.Children.Add(Rule());
+        }
+        list.Children.Add(MenuItem("Download",Tr("Сохранить копию"),Tr("Зашифрованная копия"),()=>Backup()));
         list.Children.Add(Rule());
         list.Children.Add(MenuItem("Upload",Tr("Загрузить копию"),Tr("Объединить с записями на устройстве"),ImportFile));
-        list.Children.Add(T(Tr("Данные хранятся на устройстве. Резервная копия содержит суммы и заметки в открытом виде."),13,muted,450,true));
+        list.Children.Add(T(Tr("Храните пароль от резервной копии отдельно от файла."),13,muted,450,true));
+        list.Children.Add(Rule());
+        list.Children.Add(MenuItem("Download",Tr("Приложение и обновления"),
+            newer!=null?Fmt("Доступна версия {0}",newer):"Lumen "+ReleaseCheck.Current,VersionsPanel));
         var backups=Card(list);
         var alerts=Card(Col(8,Heading(Tr("Напоминания")),MenuItem("Bell",Tr("Ближайшие сроки"),Tr("Подписки, требующие внимания"),Reminders),Rule(),MenuItem("CalendarPlus",Tr("В системный календарь"),Tr("Сохранить файл .ics для уведомлений вне приложения"),Ics)));
         if(Alerts.Schedule!=null&&alerts.Child is StackPanel block){
@@ -102,7 +104,8 @@ public sealed partial class LumenView
             var code=Input("",Tr("Адрес и код с компьютера"),155);code.Name="PairingCode";
             code.TextWrapping=TextWrapping.Wrap;code.AcceptsReturn=false;
             async void LinkDevices(bool host){
-                if(!host&&(code.Text??"").TrimStart().StartsWith("F1 ",StringComparison.OrdinalIgnoreCase)){
+                string entered=(code.Text??"").Trim();
+                if(!host&&(entered.StartsWith("F1 ",StringComparison.OrdinalIgnoreCase)||entered.StartsWith("F2 ",StringComparison.OrdinalIgnoreCase))){
                     Alert(Tr("Семейный код вводится в разделе «Подписки» → «Семья»."));return;
                 }
                 try{
@@ -118,6 +121,7 @@ public sealed partial class LumenView
                 body.Children.Add(Rule());
             }
             body.Children.Add(Field(Tr("Подключиться к другому ПК"),code));
+            body.Children.Add(ScanButtons(code));
             body.Children.Add(Soft(Tr("Подключиться"),()=>LinkDevices(false)));
             body.Children.Add(T(Tr("Записи объединятся. При одновременной правке одной записи сохранится последняя версия. Перед подключением можно сохранить резервную копию."),13,muted,420,true));
         }else{
@@ -144,16 +148,21 @@ public sealed partial class LumenView
         try{
             var storage=TopLevel.GetTopLevel(this)?.StorageProvider;
             if(storage==null||!storage.CanSave){Alert(Tr("На этом устройстве выбор файла недоступен"));return;}
+            var (label,mime,uti)=ext switch {
+                "ics"=>(Tr("Календарь"),"text/calendar","com.apple.ical.ics"),
+                "txt"=>(Tr("Лицензии компонентов"),"text/plain","public.plain-text"),
+                "json"=>(Tr("Резервная копия"),"application/json","public.json"),
+                _=>(Tr("Резервная копия"),"application/octet-stream","public.data")
+            };
             var file=await storage.SaveFilePickerAsync(new FilePickerSaveOptions{
-                Title=Tr("Сохранить файл"),DefaultExtension=ext,SuggestedFileName="Lumen-"+Iso(Today)+"."+ext,
-                FileTypeChoices=[new FilePickerFileType(ext=="ics"?Tr("Календарь"):Tr("Резервная копия")){Patterns=["*."+ext],MimeTypes=[ext=="ics"?"text/calendar":"application/json"],
-                    AppleUniformTypeIdentifiers=[ext=="ics"?"com.apple.ical.ics":"public.json"]}]});
+                Title=Tr("Сохранить файл"),DefaultExtension=ext,SuggestedFileName=ext=="txt"?"Lumen-Licenses.txt":"Lumen-"+Iso(Today)+"."+ext,
+                FileTypeChoices=[new FilePickerFileType(label){Patterns=["*."+ext],MimeTypes=[mime],AppleUniformTypeIdentifiers=[uti]}]});
             if(file==null)return;
             await using(var stream=await file.OpenWriteAsync()){
                 if(stream.CanSeek)stream.SetLength(0);
                 await stream.WriteAsync(Encoding.UTF8.GetBytes(raw));
             }
-            HideModal();Alert(ext=="ics"?Tr("Откройте файл в календаре и проверьте напоминания"):Tr("Копия сохранена"));
+            HideModal();Alert(ext=="ics"?Tr("Откройте файл в календаре и проверьте напоминания"):ext=="txt"?Tr("Файл сохранён"):Tr("Копия сохранена"));
         }catch(Exception e){Alert(Tr("Не удалось сохранить файл. ")+Tr(e.Message));}
     }
     async void ImportFile(){
@@ -165,9 +174,10 @@ public sealed partial class LumenView
             await using var input=await files[0].OpenReadAsync();
             using var reader=new StreamReader(input,Encoding.UTF8,true);
             var buffer=new char[8192];var result=new StringBuilder();int n;
-            while((n=await reader.ReadAsync(buffer))>0){if(result.Length+n>16000000)throw new InvalidDataException(Tr("Слишком большой файл."));result.Append(buffer,0,n);}
+            while((n=await reader.ReadAsync(buffer))>0){if(result.Length+n>32000000)throw new InvalidDataException(Tr("Слишком большой файл."));result.Append(buffer,0,n);}
             var json=result.ToString();
-            Ask(Tr("Импортировать данные?"),Tr("Записи из копии объединятся с вашими записями и будут доступны связанным устройствам."),Tr("Загрузить"),()=>{ledger.Import(json);Alert(Tr("Данные загружены"));});
+            WhenOpen(()=>{if(json.StartsWith(LocalVault.BackupPrefix,StringComparison.Ordinal))Backup(json);
+                else ConfirmImport(json);});
         }catch(Exception e){Alert(Tr("Не удалось прочитать файл. ")+Tr(e.Message));}
     }
     void Ics(){

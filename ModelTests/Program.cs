@@ -314,13 +314,32 @@ try
     failing.ClearExamples();
     Check(failing.Entries.Count == 0, "sample subscription creates only a sample expense");
     FamilyBoardTests.Run(Folder, Check, Reject);
+    HouseholdTests.Run(Folder, Check, Reject);
+    FinanceTests.Run(Folder, Check, Reject);
+    foreach(var (locale,text,total) in new[]{
+        ("ru","Магазин\n22.06.2026\nИТОГО 1 235,90 ₽\nСДАЧА 764,10",1235.90m),
+        ("en","Store\n06/22/2026\nSubtotal 1,000.00\nTax 70.90\nTotal due $1,070.90\nCash 2000.00",1070.90m),
+        ("es","Tienda\n22-06-2026\nTOTAL A PAGAR 1.209,30 €",1209.30m),
+        ("zh","商店\n2026年6月22日\n合计 8.00\n实付 ￥7.50",7.5m),
+        ("ja","お店\n2026/6/22\n小計 800\n合計 ￥1,320\nお釣 680",1320m)})
+    {
+        var parsed=Receipt.ReadText(text,locale);
+        Check(parsed.Amount==total&&parsed.Date==new DateTime(2026,6,22)&&parsed.Store.Length>0,"receipt total and date "+locale);
+    }
+    Check(Receipt.ReadText("Shop ABC\nCash 100.00\nVAT 21","en").Amount==null,"no amount guessed from change without a total");
+    Check(Receipt.FromQr("t=20260908T1015&s=399.98&fn=9991111111112222&i=6&fp=45687&n=1") is
+        {Amount:399.98m,Date:DateTime qrDay}&&qrDay.Day==8,"fiscal QR total extracted without network");
+    Check(Receipt.FromQr("https://example.com/?s=3&t=20260908T1015&fn=111111111")==null&&
+        Receipt.FromQr("s=1&s=2&t=20260908T1015&fn=111111111")==null,"QR rejects URLs and ambiguous totals");
+    VaultTests.Run(root, Check, Reject);
 }
 finally
 {
     foreach (string folder in folders)
     {
         if (!Directory.Exists(folder)) continue;
-        File.Delete(Path.Combine(folder, "ledger.json"));
+        foreach(var name in new[]{"ledger.json","family-shares.json","household.json","vault.key"})
+            File.Delete(Path.Combine(folder,name));
         Directory.Delete(folder);
     }
     if (Directory.Exists(root)) Directory.Delete(root);

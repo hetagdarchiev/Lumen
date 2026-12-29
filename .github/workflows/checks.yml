@@ -28,11 +28,76 @@ jobs:
           global-json-file: global.json
       - name: Настольное приложение
         run: dotnet build Lumen.Desktop -c Release
+      - name: Windows API, OCR и системный трей
+        run: dotnet build WindowsTests -c Release
       - name: Хранилище и импорт
         run: dotnet run --project ModelTests -c Release
       - name: Подключение устройств
         run: dotnet run --project SyncTests -c Release
       - name: Обмен записями
         run: dotnet run --project PeerTests -c Release
+      - name: Личная и семейная синхронизация через сервер
+        run: dotnet run --project RelayTests -c Release
       - name: Интерфейс на четырёх размерах окна
         run: dotnet run --project Tests -c Release
+      - name: Журнал из 20 000 операций
+        run: dotnet run --project Tests -c Release --no-build -- --stress
+
+  linux:
+    name: Linux · клиент и сервер
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      AVALONIA_TELEMETRY_OPTOUT: '1'
+      LUMEN_DOMAIN: relay.example.org
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet build Lumen.Desktop -c Release
+      - run: dotnet run --project ModelTests -c Release
+      - run: dotnet run --project Tests -c Release
+      - run: dotnet run --project RelayTests -c Release
+      - name: Docker Compose, запуск и запись в том
+        working-directory: Lumen.Relay
+        run: |
+          set -euo pipefail
+          mkdir -m 700 secrets
+          openssl rand -hex 32 > secrets/relay-token.txt
+          chmod 444 secrets/relay-token.txt
+          docker compose config --quiet
+          docker compose build relay
+          trap 'docker compose down -v --remove-orphans' EXIT
+          docker compose run -d --name test-relay -p 127.0.0.1:38080:8080 relay
+          base=http://127.0.0.1:38080
+          test "$(curl -fsS --retry 8 --retry-connrefused --retry-delay 1 "$base/health")" = "Lumen relay 2"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/v1/create/journal")" = 401
+          test "$(curl -fsS -X POST -H "Authorization: Bearer $(cat secrets/relay-token.txt)" "$base/v1/create/journal" | wc -c)" = 129
+          docker compose run --rm --no-deps --entrypoint sh relay -c 'test "$(id -u)" != 0 && test "$(ls /data/*.room | wc -l)" = 1'
+
+  android:
+    name: Android · сборка APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_INSTALL_DIR: ${{ github.workspace }}/.dotnet
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      AVALONIA_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: dotnet workload install android --version 10.0.405
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+      - run: dotnet build Lumen.Android -c Debug -r android-arm64 -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME"

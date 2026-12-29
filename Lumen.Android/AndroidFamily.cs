@@ -25,20 +25,21 @@ internal sealed class AndroidFamily : FamilyBackground
     TaskCompletionSource<bool>? starting;
     FamilyService? service;
     string? lastSnapshot;
+    string lastEvent="";
 
-    internal static AndroidFamily Get()
+    internal static AndroidFamily Get(LocalVault? vault=null)
     {
         if(Current is AndroidFamily existing)return existing;
         var folder=Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),"Lumen");
         Directory.CreateDirectory(folder);
         L10n.Initialize(folder);
         LanSync.AndroidWifiAddress=MainActivity.WifiAddress;
-        var session = new AndroidFamily(folder);
+        var session = new AndroidFamily(folder,vault??LocalVault.Open(folder,PhoneKeys.Instance));
         Current=session;
         return session;
     }
 
-    AndroidFamily(string folder) : base(folder)
+    AndroidFamily(string folder,LocalVault vault) : base(folder,vault)
     {
         alertsFile=Path.Combine(folder,"alerts.enabled");
         Hub.Changed+=()=>main.Post(BackgroundUpdate);
@@ -141,7 +142,11 @@ internal sealed class AndroidFamily : FamilyBackground
         SetRunning(false);
     }
 
-    public override void LanguageChanged() => service?.RefreshNotification();
+    public override void LanguageChanged()
+    {
+        service?.RefreshNotification();
+        QuickWidget.Refresh(AppContext);
+    }
 
     internal async Task<ScheduleResult> ScheduleAsync(List<Entry> items,bool ask)
     {
@@ -160,12 +165,19 @@ internal sealed class AndroidFamily : FamilyBackground
         try
         {
             service.RefreshNotification();
+            if(Hub.Board is {} board&&board.Home?.History.FirstOrDefault() is {} activity&&lastEvent!=activity.Id)
+            {
+                if(!Visible&&activity.Author!=board.Seat&&DateTimeOffset.UtcNow.ToUnixTimeSeconds()-activity.Time is >=0 and <30)
+                    service.NotifyFamilyChange();
+                lastEvent=activity.Id;
+            }
             if(Visible || !File.Exists(alertsFile))return;
             // Reconnection alone does not require rebuilding all alarms. The
             // ledger keeps its snapshot string until the next persisted edit.
             string snapshot=Ledger.Snapshot();
             if(ReferenceEquals(snapshot,lastSnapshot))return;
             var items=Ledger.Entries.Where(x=>x.Kind=="subs" && x.Active && !x.Id.StartsWith("demo-")).ToList();
+            Alerts.Private=Ledger.PrivateNotifications;
             if(AlertReceiver.Update(AppContext,items,false).Success)lastSnapshot=snapshot;
         }
         catch { /* Notification errors do not invalidate a paired device. */ }

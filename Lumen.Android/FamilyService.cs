@@ -1,5 +1,6 @@
 using static Lumen.L10n;
 using System;
+using System.Linq;
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
@@ -48,7 +49,7 @@ public sealed class FamilyService : Service
             .SetVisibility(NotificationVisibility.Private)
             .SetOngoing(true)
             .SetOnlyAlertOnce(true)
-            .SetContentTitle(Tr("Обмен подписками по Wi-Fi"))
+            .SetContentTitle(Tr("Семейный обмен"))
             .SetContentText(message)
             .SetContentIntent(PendingIntent.GetActivity(this,Id,open,Flags))
             .AddAction(action.Build());
@@ -58,8 +59,26 @@ public sealed class FamilyService : Service
 
     internal void RefreshNotification()
     {
-        string message=Tr(MainActivity.WifiAddress()==null?"Ожидание сети Wi-Fi":"Фоновый обмен включён");
+        bool internet=session?.Hub.Members.Any(m=>m.Link.ViaRelay)==true;
+        string message=Tr(!internet&&MainActivity.WifiAddress()==null?"Ожидание сети Wi-Fi":"Фоновый обмен включён");
         if(last!=Code+message)Manager(this).Notify(Id,Notice(message));
+    }
+
+    internal void NotifyFamilyChange()
+    {
+        const string changes="lumen-family-activity";
+        const int activity=1743;
+        var manager=Manager(this);
+        if(OperatingSystem.IsAndroidVersionAtLeast(26))
+            manager.CreateNotificationChannel(new NotificationChannel(changes,Tr("История семьи"),NotificationImportance.Default));
+        using var builder=OperatingSystem.IsAndroidVersionAtLeast(26)?
+            new Notification.Builder(this,changes):new Notification.Builder(this);
+        var open=new Intent(this,typeof(MainActivity)).AddFlags(ActivityFlags.SingleTop|ActivityFlags.ClearTop);
+        builder.SetSmallIcon(Resource.Drawable.remind).SetAutoCancel(true)
+            .SetVisibility(NotificationVisibility.Private)
+            .SetContentTitle(Tr("Люмен")).SetContentText(Tr("В семье есть изменения"))
+            .SetContentIntent(PendingIntent.GetActivity(this,activity,open,Flags));
+        manager.Notify(activity,builder.Build());
     }
 
     public override IBinder? OnBind(Intent? intent) => null;

@@ -1,4 +1,5 @@
 using Avalonia;
+using System.Security.Cryptography;
 using Lumen;
 internal static class Program
 {
@@ -6,6 +7,12 @@ internal static class Program
     public static void Main(string[] args)
     {
         try {
+            using var writer=DesktopShell.Acquire();
+            if(writer==null)return;
+            NativeFeatures.Desktop=true;
+            NativeFeatures.SetupDesktop=DesktopShell.Setup;
+            if(OperatingSystem.IsWindows())NativeFeatures.DeviceKeys=new WindowsKeys();
+            NativeFeatures.ReadReceipt=DesktopPhotos.Read;
             AppBuilder.Configure<App>().UsePlatformDetect().WithLumenFonts().StartWithClassicDesktopLifetime(args); }
         catch(Exception ex)
         {
@@ -15,4 +22,11 @@ internal static class Program
             throw;
         }
     }
+}
+
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
+sealed class WindowsKeys : IDeviceKeys
+{
+    public byte[] Protect(byte[] key)=>ProtectedData.Protect(key,null,DataProtectionScope.CurrentUser);
+    public byte[] Unprotect(byte[] box)=>ProtectedData.Unprotect(box,null,DataProtectionScope.CurrentUser);
 }

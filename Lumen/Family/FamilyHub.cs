@@ -16,11 +16,12 @@ public sealed class FamilyHub : IDisposable
     public event Action? Left;
     public const string Organiser = "host";
 
-    public sealed class Member(string id, string name, LanSync link)
+    public sealed class Member(string id, string name, LanSync link, bool edit)
     {
         public string Id {get;}=id;
         public string Name {get;}=name;
         public LanSync Link {get;}=link;
+        internal bool InitialEdit {get;}=edit;
         internal readonly object Gate=new();
         internal bool Revoked;
     }
@@ -50,7 +51,7 @@ public sealed class FamilyHub : IDisposable
         board.Changed+=()=>{if(Board==board&&!stopped)Changed?.Invoke();};
         board.Error+=message=>{if(Board==board&&!stopped)Error?.Invoke(message);};
     }
-    Member Attach(string peer,string name)
+    Member Attach(string peer,string name,bool edit=true)
     {
         var board=Board??throw new InvalidOperationException();
         string dir=Path.Combine(root,id,peer);
@@ -68,15 +69,15 @@ public sealed class FamilyHub : IDisposable
                 board.Receive(peer,json);
                 return Task.CompletedTask;
             }
-        },familyChannel:true,loopbackOnly:test);
-        member=new Member(peer,name,link);
+        },familyChannel:true,loopbackOnly:test){ Vault=ledger.Vault };
+        member=new Member(peer,name,link,edit);
         bool connected=false;
         link.Changed+=()=>{
             lock(member.Gate){
                 if(member.Revoked||stopped||board!=Board)return;
                 if(link.Connected!=connected){
                     connected=link.Connected;
-                    board.Peer(peer,name,connected);
+                    board.Peer(peer,name,connected,member.InitialEdit);
                 }
             }
             Changed?.Invoke();
@@ -89,16 +90,25 @@ public sealed class FamilyHub : IDisposable
     {
         if(!File.Exists(manifest)||Active||stopped)return;
         try{
-            using var doc=JsonDocument.Parse(File.ReadAllBytes(manifest));
+            using var doc=JsonDocument.Parse(ledger.Vault?.Read(manifest) ?? File.ReadAllBytes(manifest));
             var m=doc.RootElement;
             string group=m.GetProperty("group").GetString()??"";
             if(!Guid.TryParseExact(group,"N",out _))throw new InvalidDataException();
             Open(group,m.GetProperty("host").GetBoolean());
+            if(Host && Board?.Home is {} state)
+            {
+                // Removing a seat commits the manifest before disconnecting. A
+                // crash between those steps must not leave a phantom participant.
+                var ids=m.GetProperty("links").EnumerateArray().Select(e=>e.GetProperty("key").GetString()).ToHashSet();
+                foreach(var person in state.People.Where(p=>p.Id!=Organiser&&!ids.Contains(p.Id)))
+                    Board.RemovePerson(person.Id);
+            }
             foreach(var item in m.GetProperty("links").EnumerateArray()){
                 string key=item.GetProperty("key").GetString()??"";
                 if((Host?!Guid.TryParseExact(key,"N",out _):key!=Organiser)||members.Any(x=>x.Id==key))
                     throw new InvalidDataException();
-                var entry=Attach(key,item.GetProperty("label").GetString()??"");
+                var entry=Attach(key,item.GetProperty("label").GetString()??"",
+                    !item.TryGetProperty("edit",out var permission)||permission.GetBoolean());
                 await entry.Link.ResumeAsync();
                 if(entry.Link.Mode!=(Host?"host":"client"))throw new InvalidDataException();
             }
@@ -112,18 +122,19 @@ public sealed class FamilyHub : IDisposable
 
     void Persist(Member? skip=null)
     {
-        string temp=manifest+".tmp";
-        using(var stream=new FileStream(temp,FileMode.Create,FileAccess.Write,FileShare.None))
+        using var stream=new MemoryStream();
         using(var w=new Utf8JsonWriter(stream)){
             w.WriteStartObject();w.WriteString("group",id);w.WriteBoolean("host",Host);
             w.WriteStartArray("links");
             foreach(var m in members){
                 if(m==skip)continue;
-                w.WriteStartObject();w.WriteString("key",m.Id);w.WriteString("label",m.Name);w.WriteEndObject();
+                w.WriteStartObject();w.WriteString("key",m.Id);w.WriteString("label",m.Name);
+                w.WriteBoolean("edit",m.InitialEdit);w.WriteEndObject();
             }
-            w.WriteEndArray();w.WriteEndObject();w.Flush();stream.Flush(true);
+            w.WriteEndArray();w.WriteEndObject();
         }
-        File.Move(temp,manifest,true);
+        if(ledger.Vault==null)LocalVault.WriteAtomic(manifest,stream.ToArray());
+        else ledger.Vault.Write(manifest,stream.ToArray());
     }
     public void Create()
     {
@@ -133,18 +144,23 @@ public sealed class FamilyHub : IDisposable
         Changed?.Invoke();
     }
 
-    public async Task<Member> InviteAsync(string name)
+    public Task<Member> InviteAsync(string name,bool canEdit=true)=>InviteCore(name,null,null,canEdit);
+    public Task<Member> InviteOnlineAsync(string name,string server,string token,bool canEdit=true)=>InviteCore(name,server,token,canEdit);
+
+    async Task<Member> InviteCore(string name,string? server,string? token,bool canEdit)
     {
         name=name.Trim();
         if(Busy||!Host||!Active||stopped)throw new InvalidOperationException();
+        if(members.Count>=63)throw new InvalidDataException("Слишком много участников.");
         if(name.Length is 0 or >40||name.Any(char.IsControl))throw new InvalidDataException("Укажите имя участника");
         if(members.Any(m=>string.Equals(m.Name,name,StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("Участник с таким именем уже есть");
         Busy=true;
         Member? member=null;
         try{
-            member=Attach(Guid.NewGuid().ToString("N"),name);
-            await member.Link.StartHostAsync();
+            member=Attach(Guid.NewGuid().ToString("N"),name,canEdit);
+            if(server==null)await member.Link.StartHostAsync();
+            else await member.Link.StartRelayAsync(server,token??"");
             if(member.Revoked||stopped)throw new OperationCanceledException();
             Persist();
             return member;
@@ -184,6 +200,7 @@ public sealed class FamilyHub : IDisposable
         finally{
             member.Link.Dispose();
             Board?.Peer(member.Id,member.Name,false);
+            if(forget&&Host)Board?.RemovePerson(member.Id);
         }
     }
     public void Leave()

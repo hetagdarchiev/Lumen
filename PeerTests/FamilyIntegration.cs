@@ -21,7 +21,7 @@ internal static class FamilyIntegration
         {
             folder = Path.Combine(root, name);
             Secret = "PRIVATE-" + name;
-            Db = new Ledger(folder);
+            Db = new Ledger(folder,LocalVault.Open(folder));
             Db.ClearExamples();
             Db.Save(new Profile { Name = Secret, Currency = currency, Privacy = true });
             Db.Save(new Entry { Kind = "tx", Amount = 123456.78m, Name = Secret + "-PAYMENT", Note = Secret + "-NOTE" });
@@ -37,7 +37,7 @@ internal static class FamilyIntegration
 
         public async Task Restart()
         {
-            Db = new Ledger(folder);
+            Db = new Ledger(folder,LocalVault.Open(folder));
             Hub = new FamilyHub(folder, Db, loopbackOnly: true);
             await Hub.ResumeAsync();
         }
@@ -84,7 +84,7 @@ internal static class FamilyIntegration
         Device[] devices = [owner, alice, bob];
         owner.Hub.Create();
         var left = await owner.Hub.InviteAsync("Алиса");
-        var right = await owner.Hub.InviteAsync("Боб");
+        var right = await owner.Hub.InviteAsync("Боб",canEdit:false);
         await Task.WhenAll(alice.Hub.JoinAsync(left.Link.Code), bob.Hub.JoinAsync(right.Link.Code));
         await Wait("two different authenticated seats and no implicit sharing", () =>
             left.Link.Connected && right.Link.Connected && left.Link.Bound && right.Link.Bound &&
@@ -93,6 +93,23 @@ internal static class FamilyIntegration
         await Wait("the only approved subscription reaches the organiser and the other phone", () =>
             owner.Board.Others.Count == 1 && bob.Board.Others.Count == 1 && alice.Board.Others.Count == 0);
         var original = bob.Board.Others.Single();
+        await Wait("authenticated household reaches three real loopback clients",()=>
+            devices.All(d=>d.Board.Home?.People.Length==3));
+        Check(!bob.Board.CanEdit,"view-only permission is enforced on first connection");
+        Rejected(()=>bob.Board.AddShopping("Denied"),"initial viewer may not edit the household");
+        owner.Board.Permission(right.Id,true);
+        await Wait("permission enabled after first connection",()=>bob.Board.CanEdit&&alice.Board.Home!.People.Single(p=>p.Id==right.Id).Edit);
+        alice.Board.AddShopping("Bread");
+        await Wait("shopping commitment and acknowledgement",()=>!alice.Board.AwaitingConfirmation&&
+            bob.Board.Home?.Lines.Any(x=>x.Name=="Bread")==true);
+        bob.Board.MarkPaid(original.Owner,original.Value.Id,original.Value.Date,right.Id);
+        await Wait("payment visible to the subscription owner",()=>!bob.Board.AwaitingConfirmation&&
+            alice.Board.Home?.Payments.SingleOrDefault()?.PaidBy==right.Id);
+        owner.Board.Permission(right.Id,false);
+        await Wait("read-only role reaches phone B",()=>!bob.Board.CanEdit);
+        Rejected(()=>bob.Board.AddShopping("Denied"),"viewer cannot add a purchase");
+        owner.Board.Permission(right.Id,true);
+        await Wait("organizer restores access",()=>bob.Board.CanEdit);
         Check(original.Owner == left.Id && original.OwnerName == "Алиса" && original.Currency == "EUR" &&
               original.Value.Name == alice.Subscription.Name && original.Value.Id != alice.ShareId &&
               original.Value.Action != "cancel" && original.Value.Lead != 17,

@@ -7,11 +7,11 @@ namespace Lumen;
 public sealed record FamilyItem(string Owner, string OwnerName, string Currency, Entry Value, string Revision);
 
 /// <summary>
-/// One family, one authenticated seat per peer. The only persisted state is the
-/// local owner's approval map. The organiser relays changes but never writes a
-/// member's subscriptions into its own ledger. All public values are copies.
+/// One family, one authenticated seat per peer. The organiser also persists the
+/// explicitly shared household book. Subscription offers from other members
+/// remain transient and are never added to the personal ledger.
 /// </summary>
-public sealed class FamilyBoard
+public sealed partial class FamilyBoard
 {
     const string Host = "host", Self = "self", Organiser = "Организатор";
     const string Unavailable = "Подписка больше недоступна.";
@@ -40,8 +40,8 @@ public sealed class FamilyBoard
         get
         {
             lock (gate)
-                return links.Values.Any(link => link.Connected &&
-                    (link.Pending.Count != 0 || link.Results.Count != 0));
+                return outgoing!=null||links.Values.Any(link => link.Connected &&
+                    (link.Pending.Count != 0 || link.Results.Count != 0 || link.LastChange!=null));
         }
     }
 
@@ -65,13 +65,20 @@ public sealed class FamilyBoard
     sealed record Local(Entry Original, Row Offer);
     sealed record Request(string Id, string Target, string Key, string Revision, Fields Data);
     sealed record Outgoing(Request Edit, string? Origin, string? OriginalId);
-    sealed record Frame(string Session, string Seen, List<Row> Rows, List<Request> Edits, Dictionary<string,bool> Results);
+    sealed record Frame(string Session, string Seen, List<Row> Rows, List<Request> Edits, Dictionary<string,bool> Results)
+    {
+        public bool Modern;
+        public HomeChange? Command;
+        public HomeReply? Reply;
+    }
 
     sealed class Link(string label)
     {
         public string Name = label;
         public bool Connected;
-        public readonly string Session = Token();
+        public readonly string Session = SessionToken();
+        public HomeChange? LastChange;
+        public bool Accepted;
         public string Remote = "";
         public List<Row> Rows = [];
         public HashSet<(string, string, string)> Offered = [];
@@ -86,7 +93,9 @@ public sealed class FamilyBoard
         this.host = host;
         Directory.CreateDirectory(folder);
         file = Path.Combine(folder, "family-shares.json");
+        houseFile = Path.Combine(folder,"household.json");
         approvals = ReadApprovals();
+        if(host){seat=Host;home=LoadHome();}
     }
 
     static string Token() => Guid.NewGuid().ToString("N");
@@ -98,7 +107,7 @@ public sealed class FamilyBoard
         var result = new Dictionary<string, string>();
         if (!File.Exists(file)) return result;
         if (new FileInfo(file).Length > MaxFrame) throw Bad();
-        using var doc = JsonDocument.Parse(File.ReadAllBytes(file));
+        using var doc = JsonDocument.Parse(ledger.Vault?.Read(file) ?? File.ReadAllBytes(file));
         if (doc.RootElement.ValueKind != JsonValueKind.Object) throw Bad();
         var seen = new HashSet<string>();
         foreach (var pair in doc.RootElement.EnumerateObject())
@@ -112,27 +121,21 @@ public sealed class FamilyBoard
 
     void CommitApprovals(Dictionary<string, string> next)
     {
-        var temp = file + "." + Token() + ".tmp";
-        try
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
         {
-            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            using (var writer = new Utf8JsonWriter(stream))
-            {
-                writer.WriteStartObject();
-                foreach (var pair in next) writer.WriteString(pair.Key, pair.Value);
-                writer.WriteEndObject();
-                writer.Flush();
-                stream.Flush(true);
-            }
-            File.Move(temp, file, true);
-            approvals = next;
-            cachedLedger = null;
+            writer.WriteStartObject();
+            foreach (var pair in next) writer.WriteString(pair.Key, pair.Value);
+            writer.WriteEndObject();
         }
-        finally { if (File.Exists(temp)) File.Delete(temp); }
+        if(ledger.Vault==null)LocalVault.WriteAtomic(file,stream.ToArray());
+        else ledger.Vault.Write(file,stream.ToArray());
+        approvals = next;
+        cachedLedger = null;
     }
 
     // Snapshot identity is a cache invalidation signal only. Never serialize or relay it.
-    void RefreshLocal()
+    void RefreshLocal(bool track=true)
     {
         string snapshot = ledger.Snapshot();
         if (ReferenceEquals(snapshot, cachedLedger)) return;
@@ -150,8 +153,21 @@ public sealed class FamilyBoard
                 next.Add(key, new Local(original, row));
             }
         }
+        var previous=local;
         local = next;
         cachedLedger = snapshot;
+        if(host)
+        {
+            ReconcilePayments(Host,next.Values.Select(x=>x.Offer));
+            if(track)
+            {
+                var edited=next.Values.FirstOrDefault(x=>previous.TryGetValue(x.Offer.Key,out var old)
+                    && old.Offer.Revision!=x.Offer.Revision);
+                if(edited!=null)RecordSubscription(Host,"edit",edited.Offer.Key);
+                var gone=previous.Keys.FirstOrDefault(id=>!next.ContainsKey(id)&&approvals.ContainsValue(id));
+                if(gone!=null)RecordSubscription(Host,"hide",gone);
+            }
+        }
     }
 
     public bool IsShared(string localId)
@@ -177,7 +193,10 @@ public sealed class FamilyBoard
                 next.Add(localId, Token());
             }
             else next.Remove(localId);
+            string publicId=visible?next[localId]:approvals[localId];
             CommitApprovals(next);
+            RefreshLocal();
+            if(host)RecordSubscription(Host,visible?"share":"hide",publicId);
         }
         Changed?.Invoke();
     }
@@ -196,6 +215,7 @@ public sealed class FamilyBoard
     {
         lock (gate)
         {
+            if(!CanEdit)throw new InvalidDataException(AccessDenied);
             var row = Visible().FirstOrDefault(r => r.Owner == before.Owner && r.Key == before.Value.Id);
             if (row == null) throw new InvalidDataException(Unavailable);
             if (row.Revision != before.Revision || row.Currency != before.Currency)
@@ -215,12 +235,18 @@ public sealed class FamilyBoard
 
     // A seat is registered before its first authenticated exchange. Rows received
     // during that exchange remain invisible until the transport confirms success.
-    public void Peer(string peer, string name, bool connected)
+    public void Peer(string peer, string name, bool connected, bool editable=true)
     {
         bool changed, failed = false;
         lock (gate)
         {
             if (host ? !IsToken(peer) || !ValidLabel(name) : peer != Host) throw Bad();
+            if(connected&&host)AdmitPerson(peer,name,editable);
+            if(!connected&&!host)
+            {
+                failed=outgoing!=null;
+                DisconnectHome();
+            }
             if (!links.TryGetValue(peer, out var link))
             {
                 links.Add(peer, new Link(name) { Connected = connected });
@@ -244,6 +270,7 @@ public sealed class FamilyBoard
                     link.Rows = link.Rows.Select(r => r with { Label = name }).ToList();
                 link.Name = name;
                 link.Connected = true;
+                if(host&&link.Remote.Length!=0)ReconcilePayments(peer,link.Rows);
             }
         }
         if (changed) Changed?.Invoke();
@@ -279,6 +306,12 @@ public sealed class FamilyBoard
             var frame = new Frame(link.Session, link.Remote,
                 rows.OrderBy(r => r.Owner, StringComparer.Ordinal).ThenBy(r => r.Key, StringComparer.Ordinal).ToList(),
                 link.Pending.Values.Select(p => p.Edit).ToList(), link.Results);
+            if(link.Connected&&SupportsHome(link.Remote))
+            {
+                frame.Modern=true;
+                if(host)frame.Reply=new HomeReply(peer,ForFamily(peer),link.LastChange?.Id??"",link.Accepted);
+                else frame.Command=outgoing;
+            }
             string result = Write(frame);
             link.Offered = frame.Rows.Select(r => (r.Owner, r.Key, r.Revision)).ToHashSet();
             return result;
@@ -287,7 +320,7 @@ public sealed class FamilyBoard
 
     public void Receive(string peer, string json)
     {
-        bool changed = false, failed = false;
+        bool changed = false, failed = false, homeFailure=false;
         lock (gate)
         {
             Link link = Registered(peer);
@@ -295,21 +328,35 @@ public sealed class FamilyBoard
             var frame = Read(json, peer, link.Name);
             if (frame.Seen.Length > 0 && frame.Seen != link.Session ||
                 link.Remote.Length > 0 && frame.Session != link.Remote && link.Connected ||
-                (!link.Connected || frame.Seen != link.Session) && (frame.Edits.Count > 0 || frame.Results.Count > 0))
+                (!link.Connected || frame.Seen != link.Session) && (frame.Edits.Count > 0 || frame.Results.Count > 0 || frame.Modern))
                 throw Bad();
+            if(frame.Modern&&!SupportsHome(frame.Session))throw Bad();
+            if(frame.Command!=null&&link.LastChange?.Id==frame.Command.Id&&link.LastChange!=frame.Command)throw Bad();
             foreach (var edit in frame.Edits)
                 if (link.Received.TryGetValue(edit.Id, out var existing) && existing != edit) throw Bad();
 
+            bool initial=link.Remote.Length==0;
             link.Remote = frame.Session;
+            if(host&&initial&&link.Connected&&frame.Rows.Count==0)ReconcilePayments(peer,frame.Rows);
             if (!frame.Rows.SequenceEqual(link.Rows))
             {
+                if(host&&link.Connected)
+                {
+                    if(!initial)TrackPublications(peer,link,frame);
+                    ReconcilePayments(peer,frame.Rows);
+                }
                 link.Rows = frame.Rows;
                 changed = link.Connected;
             }
+            if(frame.Modern)changed|=ProcessHousehold(peer,link,frame,ref homeFailure);
             // Requests and replies are sent together with the catalogue, and stay
             // in the frame until the corresponding side observes the response.
             foreach (var (id, ok) in frame.Results)
-                if (link.Pending.Remove(id, out var sent)) failed |= Finish(sent, ok);
+                if (link.Pending.Remove(id, out var sent))
+                {
+                    if(host&&ok){RecordSubscription(sent.Origin??Host,"edit",sent.Edit.Key);changed=true;}
+                    failed |= Finish(sent, ok);
+                }
             foreach (var id in link.Received.Keys.ToArray())
             {
                 if (frame.Edits.Any(e => e.Id == id)) continue;
@@ -323,7 +370,7 @@ public sealed class FamilyBoard
                 if (!link.Received.TryAdd(request.Id, request)) continue;
                 // The authenticated sender must have been offered this exact
                 // key and revision. The owner checks its own consent again.
-                if (!link.Offered.Contains((request.Target, request.Key, request.Revision)))
+                if (host&&!Allowed(peer)||!link.Offered.Contains((request.Target, request.Key, request.Revision)))
                 {
                     link.Results[request.Id] = false;
                     continue;
@@ -335,7 +382,11 @@ public sealed class FamilyBoard
                 }
                 try
                 {
-                    changed |= ApplyLocal(request);
+                    if(ApplyLocal(request))
+                    {
+                        changed=true;
+                        if(host)RecordSubscription(peer,"edit",request.Key);
+                    }
                     link.Results[request.Id] = true;
                 }
                 catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
@@ -346,6 +397,7 @@ public sealed class FamilyBoard
         }
         if (changed) Changed?.Invoke();
         if (failed) Error?.Invoke(Conflict);
+        if (homeFailure) Error?.Invoke(RefreshRequired);
     }
 
     bool Forward(string peer, Request request)
@@ -375,6 +427,7 @@ public sealed class FamilyBoard
         value.Period = request.Data.Period;
         value.Active = request.Data.Active;
         ledger.SaveEdit(value, owned.Original);
+        RefreshLocal(false);
         return true;
     }
 
@@ -397,7 +450,7 @@ public sealed class FamilyBoard
                 w.WriteBoolean("active", data.Active);
             }
             w.WriteStartObject();
-            w.WriteNumber("family", 1);
+            w.WriteNumber("family", frame.Modern?2:1);
             w.WriteBoolean("host", host);
             w.WriteString("session", frame.Session);
             w.WriteString("seen", frame.Seen);
@@ -428,6 +481,13 @@ public sealed class FamilyBoard
             w.WriteStartObject("results");
             foreach (var pair in frame.Results) w.WriteBoolean(pair.Key, pair.Value);
             w.WriteEndObject();
+            if(frame.Modern)
+            {
+                w.WritePropertyName("home");
+                if(host)JsonSerializer.Serialize(w,frame.Reply!,HomeJson.Default.HomeReply);
+                else if(frame.Command!=null)JsonSerializer.Serialize(w,frame.Command,HomeJson.Default.HomeChange);
+                else w.WriteNullValue();
+            }
             w.WriteEndObject();
         }
         if (buffer.WrittenCount > MaxFrame) throw new InvalidDataException(Full);
@@ -465,10 +525,12 @@ public sealed class FamilyBoard
         if (string.IsNullOrEmpty(json) || json.Length > MaxFrame) throw Bad();
         try
         {
-            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 4 });
+            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 8,AllowDuplicateProperties=false });
             var root = doc.RootElement;
-            CheckShape(root, "family", "host", "session", "seen", "items", "edits", "results");
-            if (root.GetProperty("family").GetInt32() != 1 || root.GetProperty("host").GetBoolean() == host)
+            int version=root.GetProperty("family").GetInt32();
+            if(version==2)CheckShape(root, "family", "host", "session", "seen", "items", "edits", "results","home");
+            else CheckShape(root, "family", "host", "session", "seen", "items", "edits", "results");
+            if (version is not (1 or 2) || root.GetProperty("host").GetBoolean() == host)
                 throw Bad();
             var items = root.GetProperty("items");
             var edits = root.GetProperty("edits");
@@ -476,6 +538,7 @@ public sealed class FamilyBoard
             if (items.GetArrayLength() > MaxRows || edits.GetArrayLength() > MaxRequests ||
                 results.GetPropertyCount() > MaxRequests) throw Bad();
             var frame = new Frame(TokenField(root, "session"), Text(root, "seen"), [], [], new());
+            if(version==2)ReadHousehold(root.GetProperty("home"),frame);
             var unique = new HashSet<(string, string)>();
             foreach (var item in items.EnumerateArray())
             {
@@ -506,7 +569,7 @@ public sealed class FamilyBoard
                 if (!IsToken(result.Name) || !frame.Results.TryAdd(result.Name, result.Value.GetBoolean())) throw Bad();
             return frame;
         }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or OverflowException or ArgumentException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or OverflowException or ArgumentException or KeyNotFoundException)
         {
             throw new InvalidDataException(Invalid, ex);
         }

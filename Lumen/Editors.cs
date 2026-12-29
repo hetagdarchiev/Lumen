@@ -8,7 +8,7 @@ public sealed partial class LumenView
     // Stable category names are part of the v1 backup format. Translate only built-ins and examples.
     static string CategoryText(string key)=>OutCats.Contains(key)||InCats.Contains(key)?Tr(key):key;
     static string EntryName(Entry item)=>item.Id.StartsWith("demo-",StringComparison.Ordinal)
-        ?Tr(item.Name):item.Kind=="tx"&&item.Name==item.Category?CategoryText(item.Name):item.Name;
+        ?Tr(item.Name):item.Kind is "tx" or "repeat" &&item.Name==item.Category?CategoryText(item.Name):item.Name;
 
     internal static bool TryAmount(string? input,out decimal amount){
         var s=(input??"").Trim().Replace(" ","").Replace("\u00A0","").Replace("\u202F","");
@@ -32,25 +32,32 @@ public sealed partial class LumenView
     Control Field(string title,Control input)=>Col(6,T(title,13.5,muted,530,true),input);
     CheckBox Toggle(string title,bool initial)=>new(){IsChecked=initial,Foreground=B(ink),FontSize=14,Content=title};
     void AddMenu(){
+        if(page==8){PlanMenu();return;}
         if(page is 1 or 5){Edit("tx");return;}
         if(page==2){Edit("subs");return;}
         if(page==3){Edit("tasks");return;}
         Modal(page==4?Tr("Добавить · ")+DateText(date):Tr("Добавить"),Col(5,
             MenuItem("ArrowRightLeft",Tr("Операция"),Tr("Доход или расход"),()=>Edit("tx")),
+            MenuItem("Receipt",Tr("Распознать чек"),Tr("Фото или фискальный QR"),StartReceipt),
             MenuItem("Layers",Tr("Подписка"),Tr("Цена, срок и напоминание"),()=>Edit("subs")),
-            MenuItem("SquareCheckBig",Tr("Задача"),Tr("Дата, время и приоритет"),()=>Edit("tasks"))));
+            MenuItem("SquareCheckBig",Tr("Задача"),Tr("Дата, время и приоритет"),()=>Edit("tasks")),
+            MenuItem("Wallet",Tr("План"),Tr("Кошельки, бюджет и цели"),PlanMenu)));
     }
     void Edit(string kind,Entry? old=null,DateTime? when=null){
         var start=when??(page==4?date:kind=="subs"?Today.AddDays(7):kind=="tasks"?(page==0?day:Today):month.Year==Today.Year&&month.Month==Today.Month?Today:month);
-        var item=old?.Copy()??new Entry{Kind=kind,Date=Iso(start)};
-        bool isTx=kind=="tx",isSub=kind=="subs";
-        string title=isTx?(old==null?Tr("Новая операция"):Tr("Изменить операцию"))
+        var draft=kind=="tx"&&old==null?pendingDraft:null;
+        pendingDraft=null;
+        var item=old?.Copy()??new Entry{Kind=kind,Date=Iso(start),Name=draft?.Store??"",Amount=draft?.Amount??0};
+        bool isRepeat=kind=="repeat",isTx=kind=="tx"||isRepeat,isSub=kind=="subs";
+        string title=isRepeat?Tr("Регулярная операция"):isTx?(old==null?Tr("Новая операция"):Tr("Изменить операцию"))
             :isSub?(old==null?Tr("Новая подписка"):Tr("Изменить подписку"))
             :(old==null?Tr("Новая задача"):Tr("Изменить задачу"));
         var form=Col(14);
         var initial=EntryName(item);
         var name=Input(initial,isTx?Tr("Можно оставить пустым"):isSub?Tr("Название сервиса"):Tr("Что нужно сделать?"));
-        var amount=Input(old==null?"":item.Amount.ToString("0.##",Locale),0m.ToString("0.00",Locale),18);
+        var amount=Input(old==null&&draft?.Amount==null?"":item.Amount.ToString("0.##",Locale),0m.ToString("0.00",Locale),18);
+        if(draft!=null)form.Children.Add(T(draft.Amount==null?Tr("Итог не найден. Введите сумму вручную."):
+            Tr("Проверьте сумму, дату и категорию перед сохранением."),14,draft.Amount==null?coral:accent,520,true));
         var note=Input(item.Note,Tr("Необязательно"),5000);note.TextWrapping=TextWrapping.Wrap;note.AcceptsReturn=true;note.Height=66;
         var dt=new CalendarDatePicker{SelectedDate=Date(item),SelectedDateFormat=CalendarDatePickerFormat.Short,HorizontalAlignment=H.Stretch,
             DisplayDateStart=new DateTime(1900,1,1),DisplayDateEnd=new DateTime(9998,12,31),MinWidth=0,MinHeight=43,CornerRadius=new(10),Background=B(field),Foreground=B(ink),Padding=new(10,8)};
@@ -70,12 +77,13 @@ public sealed partial class LumenView
         var time=Input(item.Time,Tr("ЧЧ:ММ"),5);
         var priority=Select([Tr("Обычный"),Tr("Высокий"),Tr("Низкий")],Array.IndexOf(priorities,item.Priority));
         var done=Toggle(Tr("Выполнено"),item.Done);
+        var wallets=WalletPicker(item.Wallet,out var selectedWallet);
+        var automatic=Toggle(Tr("Добавлять автоматически"),item.Active);
         string[] options=[];
         if(isTx){
             void LoadCats(string? current){
-                var source=types.SelectedIndex==1?InCats:OutCats;
                 string moneyType=types.SelectedIndex==1?"in":"out";
-                options=source.Concat(tx.Where(t=>t.Type==moneyType).Select(t=>t.Category)).Distinct().Append(Tr("+ Своя категория")).ToArray();
+                options=Categories(moneyType).Append(Tr("+ Своя категория")).ToArray();
                 cat.ItemsSource=options.Select(CategoryText).ToArray();cat.SelectedIndex=current==null?0:Math.Max(0,Array.IndexOf(options,current));custom.IsVisible=false;
             }
             LoadCats(old?.Category);
@@ -83,12 +91,20 @@ public sealed partial class LumenView
             types.SelectionChanged+=(_,_)=>LoadCats(null);
             form.Children.Add(Equal(11,Field(Tr("Операция"),types),Field(Tr("Сумма, ")+currency,amount)));
             form.Children.Add(Field(Tr("Категория"),cat));form.Children.Add(custom);
-            form.Children.Add(Field(Tr("Дата"),dt));
+            if(wallets.ItemCount>1)form.Children.Add(Field(Tr("Кошелёк"),wallets));
+            form.Children.Add(Field(isRepeat?Tr("Следующая дата"):Tr("Дата"),dt));
+            if(isRepeat)
+            {
+                form.Children.Add(Field(Tr("Период"),period));
+                form.Children.Add(automatic);
+                form.Children.Add(T(Tr("Люмен создаст записи за прошедшие даты и продолжит по расписанию. Деньги в банке не списываются."),13,muted,450,true));
+            }
             form.Children.Add(Field(Tr("Название"),name));
         }else if(isSub){
             form.Children.Add(Field(Tr("Сервис"),name));
             form.Children.Add(Equal(11,Field(Tr("Сумма, ")+currency,amount),Field(Tr("Период"),period)));
             form.Children.Add(Field(Tr("Срок окончания"),dt));
+            if(wallets.ItemCount>1)form.Children.Add(Field(Tr("Кошелёк"),wallets));
             form.Children.Add(Across("1.45*,12,*",Field(Tr("О чём напомнить"),action),Gap(),Field(Tr("За сколько дней"),lead)));
             form.Children.Add(active);
             if(canShare){
@@ -109,15 +125,22 @@ public sealed partial class LumenView
         if(kind=="tasks")form.Children.Add(done);
         void Submit(){
             if(dt.SelectedDate is not {} picked){Alert(Tr("Выберите дату"));return;}
-            item.Date=Iso(picked);item.Name=name.Text==initial?old?.Name??"":name.Text?.Trim()??"";item.Note=note.Text?.Trim()??"";
+            item.Date=Iso(picked);item.Name=name.Text==initial?old?.Name??draft?.Store??"":name.Text?.Trim()??"";item.Note=note.Text?.Trim()??"";
             if(kind!="tasks"){
                 if(!TryAmount(amount.Text,out var number)||number<=0){Alert(Tr("Введите сумму больше нуля"));return;}
                 item.Amount=number;
+                item.Wallet=selectedWallet();
             }
             if(isTx){
                 item.Category=custom.IsVisible?custom.Text?.Trim()??"":options.ElementAtOrDefault(cat.SelectedIndex)??"";
                 if(item.Category.Length==0){Alert(Tr("Укажите категорию"));return;}
                 item.Type=types.SelectedIndex==1?"in":"out";if(item.Name.Length==0||old!=null&&old.Name==old.Category&&initial==name.Text)item.Name=item.Category;
+                if(isRepeat)
+                {
+                    item.Active=automatic.IsChecked==true;
+                    item.Period=cycle[period.SelectedIndex];
+                    if(old==null||old.Date!=item.Date||old.Period!=item.Period)item.Anchor=picked.Day;
+                }
             }else if(isSub){
                 item.Active=active.IsChecked==true;item.Action=actions[action.SelectedIndex];item.Period=cycle[period.SelectedIndex];
                 if(!int.TryParse(lead.Text,out var n)||n<0||n>90){Alert(Tr("Укажите от 0 до 90 дней"));return;}
@@ -136,7 +159,7 @@ public sealed partial class LumenView
                 try{shareBoard!.Share(item.Id,true);}
                 catch(Exception e){HideModal();Refresh();Alert(Tr(e.Message));return;}
             }
-            if(isTx)month=new DateTime(picked.Year,picked.Month,1);
+            if(kind=="tx")month=new DateTime(picked.Year,picked.Month,1);
             if(page==4)date=picked;
             if(kind=="tasks"&&page==0)day=picked;
             query="";category="";filter=0;limit=60;HideModal();Refresh();Alert(Tr("Сохранено"));
@@ -164,7 +187,9 @@ public sealed partial class LumenView
     void ProfileEditor(){
         var name=Input(prefs.Name,Tr("Ваше имя"),120);
         var currency=Select(Units.Select((code,i)=>code+"  ·  "+Marks[i]).ToArray(),Array.IndexOf(Units,prefs.Currency));
+        var payday=PaydayPicker();
         Modal(Tr("Мой профиль"),Col(16,Field(Tr("Имя"),name),Field(Tr("Валюта"),currency),T(Tr("Меняется обозначение всех сумм без пересчёта по курсу."),14,muted,450,true),
-           Primary(Tr("Сохранить"),()=>{Change(p=>{p.Name=name.Text?.Trim()??"";p.Currency=Units[currency.SelectedIndex];});HideModal();},"Check")));
+           Field(Tr("День зарплаты"),payday),
+           Primary(Tr("Сохранить"),()=>{Change(p=>{p.Name=name.Text?.Trim()??"";p.Currency=Units[currency.SelectedIndex];p.Payday=payday.SelectedIndex+1;});HideModal();},"Check")));
     }
 }

@@ -12,6 +12,7 @@ namespace Lumen.Droid;
 [Activity(
     Label = "@string/lumen_name",
     MainLauncher = true,
+    LaunchMode = LaunchMode.SingleTop,
     Exported = true,
     Theme = "@style/LumenTheme",
     WindowSoftInputMode = SoftInput.AdjustResize,
@@ -25,26 +26,54 @@ public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.Ap
     protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
     {
         LanSync.AndroidWifiAddress = WifiAddress;
-        // A corrupt store must reach the application's existing recovery
-        // message, not crash the launcher before Avalonia can show it.
-        try
+        NativeFeatures.DeviceKeys=PhoneKeys.Instance;
+        NativeFeatures.Biometrics=new PhoneBiometrics(this);
+        NativeFeatures.Camera=Capture;
+        NativeFeatures.ReadReceipt=OfflineOcr.Read;
+        NativeFeatures.PrepareMobile=vault=>
         {
-            family = AndroidFamily.Get();
+            family = AndroidFamily.Get(vault);
             family.Attach(this);
             Alerts.Schedule = family.ScheduleAsync;
-        }
-        catch (System.Exception) { family = null; }
+            if(started)family.Foreground(this);
+        };
         base.OnCreate(savedInstanceState);
+        QuickWidget.Refresh(this);
+        if(savedInstanceState==null)QuickWidget.Open(Intent);
+        if(System.OperatingSystem.IsAndroidVersionAtLeast(33))SetRecentsScreenshotEnabled(false);
     }
 
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        QuickWidget.Open(intent);
+    }
+
+    bool started;
     protected override void OnStart()
     {
         base.OnStart();
+        started=true;
+        NativeFeatures.Foreground();
         family?.Foreground(this);
+    }
+
+    protected override void OnPause()
+    {
+        Window?.AddFlags(WindowManagerFlags.Secure);
+        base.OnPause();
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        Window?.ClearFlags(WindowManagerFlags.Secure);
     }
 
     protected override void OnStop()
     {
+        started=false;
+        NativeFeatures.Background();
         family?.Hidden(this);
         base.OnStop();
     }
@@ -52,6 +81,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.Ap
     protected override void OnDestroy()
     {
         pending?.TrySetResult(false);
+        capture?.TrySetResult(null);
         family?.Detach(this);
         base.OnDestroy();
     }

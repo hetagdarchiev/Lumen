@@ -1,2 +1,8 @@
 "CFBundleDisplayName" = "Lumen";
+"LumenExpense" = "Gasto";
+"LumenReceipt" = "Recibo";
+"LumenTask" = "Tarea";
+"LumenSubs" = "Suscripciones";
+"NSFaceIDUsageDescription" = "Usa Face ID para desbloquear Lumen en este dispositivo.";
+"NSCameraUsageDescription" = "Lumen usa la cámara para leer códigos QR y recibos en tu dispositivo.";
 "NSLocalNetworkUsageDescription" = "Lumen se conecta a los dispositivos de tu red local para compartir las suscripciones que elijas con tu familia y sincronizar tus datos personales con tu ordenador.";

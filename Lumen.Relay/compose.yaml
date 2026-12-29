@@ -1,0 +1,36 @@
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    environment:
+      LUMEN_SETUP_TOKEN_FILE: /run/secrets/lumen_setup
+    secrets:
+      - lumen_setup
+    volumes:
+      - rooms:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [relay]
+    environment:
+      LUMEN_DOMAIN: ${LUMEN_DOMAIN:?Set LUMEN_DOMAIN in .env to a DNS name}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+secrets:
+  lumen_setup:
+    file: ./secrets/relay-token.txt
+volumes:
+  rooms:
+  caddy_data:
+  caddy_config:

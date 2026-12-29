@@ -50,16 +50,22 @@ public sealed class Ledger
     private string snapshot = "";
     private long clock;
 
-    public Ledger(string folder)
+    internal LocalVault? Vault { get; }
+    internal event Action? Committed;
+    public bool PrivateNotifications => Vault?.RequiresPin==true || Profile.Privacy;
+    public Ledger(string folder, LocalVault? vault=null)
     {
+        Vault = vault;
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         Directory.CreateDirectory(folder);
         file = Path.Combine(Path.GetFullPath(folder), "ledger.json");
         if (File.Exists(file))
         {
-            var book = LedgerJson.Parse(File.ReadAllText(file, Encoding.UTF8), allowLegacy: true);
+            var raw = vault == null ? File.ReadAllText(file, Encoding.UTF8) : Encoding.UTF8.GetString(vault.Read(file));
+            var book = LedgerJson.Parse(raw, allowLegacy: true);
             book.UpdateDemo();
             Publish(book, LedgerJson.Write(book));
+            PostDue(DateTime.Today);
         }
         else Commit(Examples.Build(DateTime.Today));
     }
@@ -73,6 +79,20 @@ public sealed class Ledger
     }
 
     public Profile Profile { get { lock (gate) return current.Settings.Copy(); } }
+
+    // Copy a consistent pair of profile and rows only when a commit changed the
+    // immutable snapshot. Navigating inside the same book needs no deep copy.
+    internal bool ReadChanges(ref string? version,ref Profile profile,ref List<Entry> entries)
+    {
+        lock(gate)
+        {
+            if(ReferenceEquals(version,snapshot))return false;
+            profile=current.Settings.Copy();
+            entries=ordered.Select(item=>item.Copy()).ToList();
+            version=snapshot;
+            return true;
+        }
+    }
 
     // Keep clocks monotonic even if two writes occur in one tick or another device runs ahead.
     private long Now() => Math.Max(DateTime.UtcNow.Ticks, checked(clock + 1));
@@ -114,8 +134,38 @@ public sealed class Ledger
                 if (LedgerJson.Text(old.Value) == LedgerJson.Text(value)) return;
             }
             var next = current.Copy();
+            if (value.Kind == "budget" && current.Rows.Values.Any(r => r.Value is { Kind:"budget" } b &&
+                b.Id != value.Id && b.Date[..7] == value.Date[..7] &&
+                string.Equals(b.Category,value.Category,StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("Для этой категории уже есть лимит на выбранный месяц.");
+            if (value.Kind is "move" or "tx" or "repeat" or "subs")
+            {
+                EnsureWallet(value.Wallet);
+                if(value.Kind == "move") EnsureWallet(value.Destination);
+            }
             next.Rows[value.Id] = new Change(Now(), value);
+            if (value.Kind == "repeat") Finance.Post(next,DateTime.Today,Now());
             Commit(next);
+        }
+    }
+
+    void EnsureWallet(string id)
+    {
+        if (id.Length > 0 && (!current.Rows.TryGetValue(id,out var c) || c.Value?.Kind != "wallet"))
+            throw new InvalidDataException("Кошелёк больше не доступен.");
+    }
+
+    public bool PostDue(DateTime today)
+    {
+        string cutoff=Entry.Iso(today);
+        lock (gate)
+        {
+            if (!ordered.Any(r => r.Kind == "repeat" && r.Active && string.CompareOrdinal(r.Date,cutoff) <= 0))
+                return false;
+            var next=current.Copy();
+            if (!Finance.Post(next,today,Now())) return false;
+            Commit(next);
+            return true;
         }
     }
 
@@ -150,6 +200,7 @@ public sealed class Ledger
                 {
                     Id = RenewalExpenseId(subscription.Id, dueDate),
                     Name = subscription.Name,
+                    Wallet = subscription.Wallet,
                     Category = "Подписки",
                     Amount = subscription.Amount
                 };
@@ -195,6 +246,10 @@ public sealed class Ledger
 
     private void DeleteCurrent(string id)
     {
+        if (current.Rows.TryGetValue(id,out var entry) && entry.Value?.Kind == "wallet" &&
+            ordered.Any(e => e.Kind is "tx" or "subs" or "repeat" or "move" && e.Wallet == id ||
+                e.Kind == "move" && e.Destination == id))
+            throw new InvalidDataException("Сначала перенесите записи из этого кошелька.");
         var next = current.Copy();
         next.Rows[id] = new Change(Now(), null);
         Commit(next);
@@ -238,6 +293,11 @@ public sealed class Ledger
             }
             // A legacy backup with demo=false has no explicit deletion markers.
             if (!incoming.Settings.Demo) changed |= next.RemoveExamples(1);
+            if (changed)
+            {
+                long latest = Math.Max(next.ProfileTime,next.Rows.Values.Select(c=>c.Modified).DefaultIfEmpty().Max());
+                Finance.Post(next,DateTime.Today,Math.Max(Now(), latest+1));
+            }
             if (changed) Commit(next);
             return changed;
         }
@@ -272,21 +332,10 @@ public sealed class Ledger
     {
         next.UpdateDemo();
         var text = LedgerJson.Write(next);
-        string temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                stream.Write(Encoding.UTF8.GetBytes(text));
-                stream.Flush(flushToDisk: true);
-            }
-            // Rename on the same volume. A failed write never replaces the last good state.
-            File.Move(temporary, file, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporary)) File.Delete(temporary);
-        }
+        var data=Encoding.UTF8.GetBytes(text);
+        if(Vault==null)LocalVault.WriteAtomic(file,data);
+        else Vault.Write(file,data);
         Publish(next, text);
+        Committed?.Invoke();
     }
 }

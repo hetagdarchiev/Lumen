@@ -2,8 +2,9 @@ using Lumen;
 using System.Diagnostics;
 var root=Path.Combine(AppContext.BaseDirectory,Guid.NewGuid().ToString("N"));
 string pc=Path.Combine(root,"desktop"), phone=Path.Combine(root,"phone");
-var a=new Ledger(pc);var b=new Ledger(phone);
-LanSync Link(Ledger db,string name)=>new(name,db.Snapshot,s=>{db.Merge(s);return Task.CompletedTask;},true);
+Ledger Open(string dir)=>new Ledger(dir,LocalVault.Open(dir));
+var a=Open(pc);var b=Open(phone);
+LanSync Link(Ledger db,string name)=>new(name,db.Snapshot,s=>{db.Merge(s);return Task.CompletedTask;},true){Vault=db.Vault};
 async Task Check(string title,Func<bool> ok){
     var sw=Stopwatch.StartNew();
     while(!ok()&&sw.ElapsedMilliseconds<8000)await Task.Delay(50);
@@ -34,7 +35,7 @@ await Check("Offline changes, paired reconnect, complete equality",()=>a.Profile
 // The PC is the relay for more than one device. Use separate on-disk ledgers
 // and concurrent writes so no shared object can make the check pass accidentally.
 var slate=Path.Combine(root,"tablet");
-var c=new Ledger(slate);
+var c=Open(slate);
 using var tablet=Link(c,slate);
 await tablet.ConnectAsync(host.Code);
 await Check("Three peers converge with samples cleared",()=>a.Snapshot()==b.Snapshot()&&a.Snapshot()==c.Snapshot());
@@ -56,6 +57,14 @@ using var returned=Link(b,phone);
 await returned.ResumeAsync();
 await Check("Later offline edit cannot resurrect a deleted subscription",
     ()=>b.Entries.All(x=>x.Id!=sub.Id)&&a.Snapshot()==b.Snapshot()&&b.Snapshot()==c.Snapshot());
+var wallet=new Entry{Kind="wallet",Name="Secure cash",Amount=1650};
+var budget=new Entry{Kind="budget",Name="Groceries",Category="Groceries",Amount=95};
+a.Save(wallet);c.Save(budget);
+await Check("v2 budget and opening balance across encrypted stores",()=>peers.All(z=>z.Entries.Any(e=>e.Id==wallet.Id)&&z.Entries.Any(e=>e.Id==budget.Id)));
+await Check("v2 mobile edit and three identical snapshots",()=>a.Snapshot()==b.Snapshot()&&a.Snapshot()==c.Snapshot());
+foreach(var dir in new[]{pc,phone,slate})
+    foreach(var filename in new[]{"ledger.json","lan.json"})
+        if(!File.ReadAllBytes(Path.Combine(dir,filename)).AsSpan().StartsWith("LUM2"u8))throw new Exception("Private file not encrypted");
 tablet.Stop();returned.Stop();host.Stop();
-if(new Ledger(pc).Snapshot()!=new Ledger(phone).Snapshot())throw new Exception("Persistence");
+if(Open(pc).Snapshot()!=Open(phone).Snapshot())throw new Exception("Persistence");
 await FamilyIntegration.Run(Path.Combine(root,"family-integration"));

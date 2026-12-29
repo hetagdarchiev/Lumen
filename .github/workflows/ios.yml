@@ -7,13 +7,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     env:
       DOTNET_INSTALL_DIR: ${{ github.workspace }}/.dotnet
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       AVALONIA_TELEMETRY_OPTOUT: '1'
-      DEVELOPER_DIR: /Applications/Xcode_16.2.app/Contents/Developer
       PROJECT: Lumen.iOS/Lumen.iOS.csproj
     steps:
       - uses: actions/checkout@v5
@@ -24,15 +23,27 @@ jobs:
           global-json-file: global.json
       - name: Install .NET for iOS
         run: |
+          if test -d /Applications/Xcode_27.2.app; then
+            xcode=27.2
+            workload=10.0.405
+          else
+            xcode=26.6
+            workload=10.0.401
+          fi
+          export DEVELOPER_DIR="/Applications/Xcode_${xcode}.app/Contents/Developer"
+          test -d "$DEVELOPER_DIR"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
           dotnet --version
-          dotnet workload install ios --version 9.0.203
+          dotnet workload install ios --version "$workload"
       - name: Build for Apple Silicon simulator
         run: |
-          dotnet build "$PROJECT" -c Debug -f net9.0-ios -r iossimulator-arm64
-          app="Lumen.iOS/bin/Debug/net9.0-ios/iossimulator-arm64/Lumen.iOS.app"
+          bash Lumen.iOS/Widget/build.sh iossimulator-arm64
+          dotnet build "$PROJECT" -c Debug -f net10.0-ios -r iossimulator-arm64 -p:LumenWidget=true
+          app="Lumen.iOS/bin/Debug/net10.0-ios/iossimulator-arm64/Lumen.iOS.app"
           test -s "$app/Info.plist"
-          plutil -lint "$app/Info.plist"
+          plutil -lint "$app/Info.plist" "$app/PlugIns/LumenWidget.appex/Info.plist"
+          test -s "$app/PlugIns/LumenWidget.appex/LumenWidget"
           ditto -c -k --keepParent "$app" Lumen-iOS-Simulator.zip
       - uses: actions/upload-artifact@v4
         with:
@@ -41,14 +52,45 @@ jobs:
           if-no-files-found: error
       - name: Build unsigned application for iPhone
         run: |
-          dotnet build "$PROJECT" -c Release -f net9.0-ios -r ios-arm64 \
+          bash Lumen.iOS/Widget/build.sh ios-arm64
+          dotnet build "$PROJECT" -c Release -f net10.0-ios -r ios-arm64 -p:LumenWidget=true \
             -p:EnableCodeSigning=false -p:CodesignRequireProvisioningProfile=false
-          app="Lumen.iOS/bin/Release/net9.0-ios/ios-arm64/Lumen.iOS.app"
+          app="Lumen.iOS/bin/Release/net10.0-ios/ios-arm64/Lumen.iOS.app"
           test -s "$app/Info.plist"
-          plutil -lint "$app/Info.plist"
+          plutil -lint "$app/Info.plist" "$app/PlugIns/LumenWidget.appex/Info.plist"
+          test -s "$app/PlugIns/LumenWidget.appex/LumenWidget"
           ditto -c -k --keepParent "$app" Lumen-iOS-Unsigned.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Lumen-iOS-Unsigned
           path: Lumen-iOS-Unsigned.zip
           if-no-files-found: error
+      - name: Launch app and widget action on a simulator
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          app="Lumen.iOS/bin/Debug/net10.0-ios/iossimulator-arm64/Lumen.iOS.app"
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          devices=json.load(sys.stdin)["devices"]
+          phones=[d for runtime,items in devices.items() if ".iOS-" in runtime for d in items if d["name"].startswith("iPhone")]
+          print(next((d for d in reversed(phones) if d["name"]=="iPhone 17"), phones[-1])["udid"])')
+          trap 'xcrun simctl shutdown "$device" || true' EXIT
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          launched=$(xcrun simctl launch "$device" app.lumen.personal)
+          echo "$launched"
+          pid=${launched##* }
+          sleep 12
+          kill -0 "$pid"
+          xcrun simctl io "$device" screenshot ios-home.png
+          xcrun simctl openurl "$device" lumen-personal://quick/task
+          sleep 3
+          kill -0 "$pid"
+          xcrun simctl io "$device" screenshot ios-task.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Lumen-iOS-Screens
+          path: ios-*.png
+          if-no-files-found: ignore

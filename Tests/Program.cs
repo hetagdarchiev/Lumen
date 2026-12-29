@@ -18,6 +18,8 @@ using(var bitmap = new Avalonia.Media.Imaging.Bitmap(png)){
 }
 var path=Path.Combine(Path.GetTempPath(),"native-test-"+Guid.NewGuid().ToString("N"));
 var outdir=Environment.GetEnvironmentVariable("LUMEN_PREVIEWS")??Path.Combine(path,"screens");Directory.CreateDirectory(outdir);
+if(args.Contains("--stress")){StressTests.Run(Path.Combine(path,"stress"));return;}
+if(args.Contains("--modern")){ModernTests.Run(path,outdir);return;}
 foreach(var w in new[]{1250,390,840,340}){
  var folder=Path.Combine(path,w.ToString());
  Directory.CreateDirectory(folder);
@@ -26,13 +28,14 @@ foreach(var w in new[]{1250,390,840,340}){
  var win=new Window{Width=w,Height=w<600?844:815,Content=ui};win.Show();
  void Draw(string label){
     Dispatcher.UIThread.RunJobs();win.UpdateLayout();
+    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
     using var bitmap=win.CaptureRenderedFrame();
     if(bitmap==null)throw new Exception("No image");
     bitmap.Save(Path.Combine(outdir,label+"-"+w+".png"));
  }
  void Run(string method,params object?[] args)=>typeof(LumenView).GetMethod(method,BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(ui,args);
  Draw("home");
- for(int n=1;n<8;n++){Run("Go",n); Draw("screen"+n);}
+ for(int n=1;n<9;n++){Run("Go",n); Draw("screen"+n);}
  Run("Pairing"); Draw("pair");
  Run("Go",0);
  foreach(string k in new[]{"subs","tx","tasks"}){
@@ -77,7 +80,7 @@ foreach(var w in new[]{1250,390,840,340}){
      var localized=Alerts.Plan([new Entry{Kind="subs",Name="Personal",Active=true,Action="renew",Date=DateTime.Today.AddDays(10).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)}]);
      if(localized.Length!=2||localized[0].Title!=L10n.Tr("Продлить подписку")||!localized[0].Body.Contains("Personal"))throw new Exception("Notification locale "+lang);
      if(L10n.LocalStatus("Подключено устройств: 2")!=L10n.Fmt("Подключено устройств: {0}",2))throw new Exception("Pairing status");
-     for(int n=0;n<8;n++){
+     for(int n=0;n<9;n++){
          Run("Go",n); Draw(lang+"-"+n);
          var texts=ui.GetVisualDescendants().OfType<TextBlock>().Where(t=>t.IsEffectivelyVisible).Select(t=>t.Text??"").ToList();
          if(lang!="ru"){
@@ -87,7 +90,7 @@ foreach(var w in new[]{1250,390,840,340}){
      }
      Run("Pairing"); Draw(lang+"-pairing");
      Run("Go",0);
-     foreach(var kind in new[]{"subs","tx","tasks"}){
+     foreach(var kind in new[]{"subs","tx","tasks","repeat"}){
          Run("Edit",kind,null,null); Draw(lang+"-"+kind); Run("HideModal");
      }
      Run("Go",7);
@@ -211,6 +214,8 @@ foreach (bool supported in new[] { false, true })
         FamilyBackground.Current = null;
     }
 }
+
+ModernTests.Run(path,outdir);
 
 sealed class PreviewBackground(string folder) : FamilyBackground(folder)
 {

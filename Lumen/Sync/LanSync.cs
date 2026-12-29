@@ -10,7 +10,7 @@ using System.Text.Json.Serialization;
 namespace Lumen;
 
 internal sealed record LanSettings(string Host, int Port, string Secret, byte[]? Pin, byte[]? Certificate,
-    bool Family = false, byte[]? DeviceKey = null);
+    bool Family = false, byte[]? DeviceKey = null, RelayAccess? Relay=null);
 
 [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
 [JsonSerializable(typeof(LanSettings))]
@@ -25,6 +25,7 @@ public sealed partial class LanSync : IDisposable
     const string BadCode = "Проверьте адрес и код с компьютера.";
     readonly object gate = new();
     readonly string file;
+    public LocalVault? Vault { private get; init; }
     readonly Func<string> snapshot;
     readonly Func<string, Task> receive;
     readonly bool loopback;
@@ -46,13 +47,14 @@ public sealed partial class LanSync : IDisposable
         internal long LastResponse, LastWake;
         internal int Clients;
         internal bool Online;
-        internal TcpClient? FamilyPeer;
+        internal IDisposable? FamilyPeer;
         internal readonly bool Resuming = resume;
     }
 
     public string Code { get; private set; } = "";
     public string Status { get; private set; } = Off;
     public string Mode { get; private set; } = "off";
+    public bool ViaRelay { get { lock(gate)return current?.Settings.Relay!=null; } }
     public bool Connected
     {
         get { lock (gate) return current is { } s && (s.Online || Volatile.Read(ref s.Clients) > 0); }
@@ -96,6 +98,7 @@ public sealed partial class LanSync : IDisposable
     public Task ConnectAsync(string code)
     {
         code = code.Trim();
+        if(family&&code.StartsWith("F2 ",StringComparison.Ordinal))return JoinRelay(code);
         if (code.StartsWith("F1 ", StringComparison.Ordinal) != family)
             throw new InvalidOperationException(BadCode);
         if (family) code = code[3..];
@@ -121,7 +124,7 @@ public sealed partial class LanSync : IDisposable
             if (relocate)
             {
                 var previous = Load();
-                if (previous.Certificate != null || previous.Secret != secret)
+                if (previous.Certificate != null || previous.Secret != secret || previous.Relay!=null)
                     throw new InvalidOperationException(BadCode);
                 target = previous with { Host = target.Host, Port = target.Port };
             }
@@ -155,9 +158,11 @@ public sealed partial class LanSync : IDisposable
 
     LanSettings Load()
     {
-        var s = JsonSerializer.Deserialize(File.ReadAllBytes(file), LanJson.Default.LanSettings);
-        if (s == null || s.Family != family || !ValidSecret(s.Secret) || s.Port is < 1024 or > 65535 ||
-            !IPAddress.TryParse(s.Host, out var address) || !Allowed(address) ||
+        var s = JsonSerializer.Deserialize(Vault?.Read(file) ?? File.ReadAllBytes(file), LanJson.Default.LanSettings);
+        if (s == null || s.Family != family || !ValidSecret(s.Secret) ||
+            (s.Relay!=null? !family||!s.Relay.Valid(loopback)||s.Host!=""||s.Port!=0||
+                (s.Certificate!=null)!=(s.Relay.Remove!=""):
+                s.Port is <1024 or >65535||!IPAddress.TryParse(s.Host,out var address)||!Allowed(address)) ||
             (s.Certificate == null ? s.Pin?.Length != 32 : !HostAllowed(IsPhone, family) || s.Certificate.Length == 0 || s.Pin != null) ||
             (family ? (s.Certificate == null ? s.DeviceKey is not { Length: > 0 and <= 512 }
                 : s.DeviceKey != null && s.DeviceKey.Length != 32) : s.DeviceKey != null))
@@ -268,6 +273,7 @@ public sealed partial class LanSync : IDisposable
         {
             if (disposed) return;
             disposed = dispose;
+            if(!dispose&&current?.Settings.Relay is { Remove.Length:>0 } channel)_=ForgetRelay(channel);
             CancelSession();
             if (!dispose)
             {
@@ -299,19 +305,13 @@ public sealed partial class LanSync : IDisposable
             if (!session.Saved || replacement != null)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-                if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-                string temp = file + "." + Guid.NewGuid().ToString("N");
+                var data=JsonSerializer.SerializeToUtf8Bytes(replacement ?? session.Settings, LanJson.Default.LanSettings);
                 try
                 {
-                    using (var stream = new FileStream(temp, options))
-                    {
-                        JsonSerializer.Serialize(stream, replacement ?? session.Settings, LanJson.Default.LanSettings);
-                        stream.Flush(flushToDisk: true);
-                    }
-                    File.Move(temp, file, true);
+                    if(Vault==null)LocalVault.WriteAtomic(file,data);
+                    else Vault.Write(file,data);
                 }
-                finally { File.Delete(temp); }
+                finally { CryptographicOperations.ZeroMemory(data); }
                 if (replacement != null) session.Settings = replacement;
                 session.Saved = true;
                 identitySaved = true;
@@ -336,7 +336,8 @@ public sealed partial class LanSync : IDisposable
                 }
                 try
                 {
-                    if (host) await HostAsync(session, attempt.Token);
+                    if(session.Settings.Relay!=null)await InternetFamily(session,host,attempt.Token);
+                    else if (host) await HostAsync(session, attempt.Token);
                     else
                     {
                         Update(session, "Подключение к компьютеру…");
@@ -352,6 +353,7 @@ public sealed partial class LanSync : IDisposable
                         AuthenticationException => "Не удалось подтвердить сопряжение. Проверьте код.",
                         UnauthorizedAccessException => "Нет доступа к папке приложения.",
                         CryptographicException => "Не удалось открыть сертификат. Повторите сопряжение.",
+                        _ when session.Settings.Relay!=null=>RelayAccess.Unavailable,
                         _ when host => "Проверьте подключение к домашней сети.",
                         _ => "Компьютер недоступен. Проверьте Wi-Fi и код."
                     };

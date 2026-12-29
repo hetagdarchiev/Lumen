@@ -4,37 +4,61 @@ namespace Lumen;
 public sealed partial class LumenView
 {
     ScrollViewer? scroll;
+    string? shownBook;
+    DateTime shownDay,shownMonth;
+    readonly Dictionary<string,string> walletLabels=new();
+    void RefreshLists()
+    {
+        var today=Today;
+        bool changed=ledger.ReadChanges(ref shownBook,ref prefs,ref all);
+        if(changed)
+        {
+            walletLabels.Clear();
+            foreach(var wallet in all.Where(x=>x.Kind=="wallet"))walletLabels.Add(wallet.Id,wallet.Name);
+            tx=all.Where(e=>e.Kind=="tx").OrderByDescending(e=>e.Date,StringComparer.Ordinal).ToList();
+            subs=all.Where(e=>e.Kind=="subs").OrderByDescending(e=>e.Active)
+                .ThenBy(e=>e.Date,StringComparer.Ordinal).ToList();
+            tasks=all.Where(e=>e.Kind=="tasks").OrderBy(e=>e.Date,StringComparer.Ordinal)
+                .ThenBy(e=>e.Time==""?"99":e.Time,StringComparer.Ordinal).ToList();
+        }
+        if(changed||today!=shownDay)
+            due=subs.Where(e=>e.Active&&(Date(e)-today).Days<=e.Lead).ToList();
+        if(changed||today!=shownDay||month!=shownMonth)
+        {
+            string prefix=Iso(month)[..7],cutoff=Iso(today);
+            monthTx=tx.Where(e=>e.Date.StartsWith(prefix,StringComparison.Ordinal)).ToList();
+            Realized=CurrentMonth?monthTx.Where(x=>string.CompareOrdinal(x.Date,cutoff)<=0).ToList():monthTx;
+        }
+        shownMonth=month;
+        shownDay=today;
+    }
     void Go(int index){
-        HideModal();page=index;filter=0;limit=60;query="";category="";showAll=false;
+        toast.IsVisible=false;HideModal();page=index;filter=0;limit=60;query="";category="";showAll=false;
         Refresh(true);
     }
     void Change(Action<Profile> mutate){
         var updated=ledger.Profile;mutate(updated);ledger.Save(updated);Refresh();
     }
     void Refresh(bool jump=false){
-        if(layout<0)return;
-        prefs=ledger.Profile;all=ledger.Entries;
-        tx=all.Where(e=>e.Kind=="tx").OrderByDescending(e=>e.Date).ToList();
-        monthTx=tx.Where(e=>e.Date.StartsWith(Iso(month)[..7],StringComparison.Ordinal)).ToList();
-        subs=all.Where(e=>e.Kind=="subs").OrderByDescending(e=>e.Active).ThenBy(e=>e.Date).ToList();
-        due=subs.Where(e=>e.Active&&Until(e)<=e.Lead).ToList();
+        if(closed||layout<0)return;
+        RefreshLists();
         ScheduleIfNeeded();
-        tasks=all.Where(e=>e.Kind=="tasks").OrderBy(e=>e.Date).ThenBy(e=>e.Time==""?"99":e.Time).ToList();
         if(Application.Current!=null)Application.Current.RequestedThemeVariant=dark?ThemeVariant.Dark:ThemeVariant.Light;
-        Background=B(back);
+        Background=CanvasBrush();
         var old=!jump?scroll?.Offset:null;
-        var body=page switch {0=>Home(),1=>Records(),2=>Subscriptions(),3=>ToDo(),4=>CalendarPage(),5=>Analytics(),7=>FamilyPage(),_=>SettingsPage()};
+        var body=page switch {0=>Home(),1=>Records(),2=>Subscriptions(),3=>ToDo(),4=>CalendarPage(),5=>Analytics(),7=>FamilyPage(),8=>PlanPage(),_=>SettingsPage()};
         body.Margin=new(mobile?14:slim?19:31,0,mobile?14:slim?19:31,26);
         scroll=Scroll(body);
         var section=Down("Auto,*",Header(),scroll);
         if(mobile)frame.Content=Down("*,Auto",section,Bottom());
         else frame.Content=Across((slim?"76":"216")+",*",Side(),section);
+        if(jump)Reveal(section);
         if(old is Vector offs && offs.Y>0){var sc=scroll; Dispatcher.UIThread.Post(()=>sc.Offset=offs,DispatcherPriority.Loaded);}
     }
     Control Header(){
         var title=T(Titles[page],mobile?Bounds.Width<370 && Titles[page].Length>10?21:26:31,ink,740);
         Control label=title;
-        if(page is 0 or 1 or 5){
+        if(page is 0 or 1 or 5 or 8){
             var select=Tap(Row(6,T(MonthText(month),mobile?13:15,muted,530),Glyph("ChevronDown",muted,15)),
                 ()=>ChooseMonth(false),null,mobile?26:40,0);
             label=mobile?Col(0,title,select):Row(21,title,select);
@@ -44,7 +68,7 @@ public sealed partial class LumenView
         var grid=new Grid{Children={bell}};
         if(due.Count>0)grid.Children.Add(new Border{Width=9,Height=9,CornerRadius=new(5),Background=B(coral),VerticalAlignment=V.Top,HorizontalAlignment=H.Right,Margin=new(0,8,9,0),IsHitTestVisible=false});
         buttons.Children.Add(grid);
-        if(page<6)buttons.Children.Add(mobile?IconBtn("Plus",AddMenu,Tr("Добавить"),accent,contrast,43):Primary(Tr("Добавить"),AddMenu));
+        if(page<6||page==8)buttons.Children.Add(mobile?IconBtn("Plus",AddMenu,Tr("Добавить"),accent,contrast,43):Primary(Tr("Добавить"),AddMenu));
         var h=Across("*,Auto",label,buttons);label.VerticalAlignment=V.Center;
         h.Height=mobile?84:94;h.Margin=new(mobile?15:slim?19:31,0);return h;
     }
@@ -54,10 +78,10 @@ public sealed partial class LumenView
         var logo=slim?Row(0,brand):Row(10,brand,T(Tr("Люмен"),25,ink,740));
         logo.Height=94;logo.Margin=new(slim?8:9,0,0,9);top.Children.Add(logo);
         Control Nav(int i){
-            string c=page==i||page==7&&i==2?accent:muted;
+            string c=page==i?accent:muted;
             return Tap(slim?Center(Glyph(NavIcons[i],c,21)):Row(13,Glyph(NavIcons[i],c,21),T(Titles[i],15,c,page==i?650:510)),()=>Go(i),page==i?smallBg:null,47,slim?0:15,14,slim?Titles[i]:"");
         }
-        for(int i=0;i<6;i++)top.Children.Add(Nav(i));
+        foreach(int i in new[]{0,1,8,2,7,3,4,5})top.Children.Add(Nav(i));
         var bottom=Col(7);
         if(prefs.Demo)bottom.Children.Add(Tap(slim?Center(Glyph("Sparkles",muted)):Row(10,Glyph("Sparkles",muted,17),T(Tr("Убрать примеры"),13,muted)),Clean,null,37,slim?0:12,12,Tr("Убрать примеры")));
         bottom.Children.Add(Nav(6));bottom.Children.Add(Rule());
@@ -65,7 +89,7 @@ public sealed partial class LumenView
         var name=Col(2,T(string.IsNullOrWhiteSpace(prefs.Name)?Tr("Мой профиль"):prefs.Name,14,ink,570),T(prefs.Demo?Tr("Демо-данные"):sync.Mode=="off"?Tr("На устройстве"):Tr("Синхронизация"),12,muted));name.VerticalAlignment=V.Center;
         bottom.Children.Add(Tap(slim?Center(avatar):Across("Auto,10,*",avatar,Gap(),name),ProfileEditor,null,62,slim?0:7,12,Tr("Мой профиль")));
         var pane=Down("*,Auto",Scroll(top),bottom);
-        var edge=Box(pane,dark?"#0F1825":"#F9FCFF",0);
+        var edge=Box(pane,oled?"#000000":dark?"#DD0D1723":"#E9F9FCFF",0);
         edge.Padding=new(slim?10:16,0,slim?10:16,12);edge.BorderBrush=B(line);edge.BorderThickness=new(0,0,1,0);return edge;
     }
     Control Bottom(){
@@ -82,7 +106,10 @@ public sealed partial class LumenView
         return Box(Equal(0,items.ToArray()),card,0,3);
     }
     void More(){
-        var items=Col(7,MenuItem("ChartSpline",Tr("Аналитика"),Tr("Графики и категории"),()=>Go(5)),MenuItem("Settings",Tr("Настройки"),Tr("Оформление и данные"),()=>Go(6)),MenuItem("Wifi",Tr("Синхронизация"),LocalStatus(sync.Status),Pairing),MenuItem("UserRound",Tr("Мой профиль"),prefs.Currency,ProfileEditor));
+        var items=Col(7,
+            MenuItem("Wallet",Tr("План"),Tr("Кошельки, бюджет и цели"),()=>Go(8)),
+            MenuItem("Users",Tr("Семья"),Tr("Общие подписки и покупки"),()=>Go(7)),
+            MenuItem("ChartSpline",Tr("Аналитика"),Tr("Графики и категории"),()=>Go(5)),MenuItem("Settings",Tr("Настройки"),Tr("Оформление и данные"),()=>Go(6)),MenuItem("Wifi",Tr("Синхронизация"),LocalStatus(sync.Status),Pairing),MenuItem("UserRound",Tr("Мой профиль"),prefs.Currency,ProfileEditor));
         if(prefs.Demo)items.Children.Add(MenuItem("Sparkles",Tr("Убрать примеры"),Tr("Сохранить свои записи"),Clean));
         Modal(Tr("Ещё"),items);
     }
@@ -128,18 +155,40 @@ public sealed partial class LumenView
         return Center(b);
     }
     Control Home(){
-        var recent=Card(Col(9,Heading(Tr("Последние операции"),Link(Tr("Все"),()=>Go(1))),ListRows(monthTx.Take(5).Select(x=>Operation(x)),()=>Edit("tx"))));
-        if(mobile)return Col(14,Hero(),Chart(),Upcoming(),DayPanel(),recent);
-        var top=Across(slim?"1.47*,16,*":"1.76*,18,*",Hero(),Gap(),Upcoming());top.Height=258;
-        var middle=Across(slim?"1.47*,16,*":"1.76*,18,*",Chart(),Gap(),DayPanel());middle.Height=330;
-        return Col(18,top,middle,recent);
+        Control Widget(char id)=>id switch
+        {
+            '0'=>Hero(),'1'=>Chart(),'2'=>Upcoming(),'3'=>DayPanel(),'5'=>ForecastCard(),
+            _=>Card(Col(9,Heading(Tr("Последние операции"),Link(Tr("Все"),()=>Go(1))),
+                ListRows(monthTx.Take(5).Select(x=>Operation(x)),()=>Edit("tx"))))
+        };
+        var body=Col(mobile?14:18);
+        var visible=LayoutOrder.Where(id=>!hiddenWidgets.Contains(id)).ToArray();
+        for(int i=0;i<visible.Length;i++)
+        {
+            var key=visible[i];
+            var left=Widget(key);
+            if(mobile||key=='4'||i==visible.Length-1||visible[i+1]=='4')
+            {body.Children.Add(left);continue;}
+            char next=visible[++i];
+            var right=Widget(next);
+            var pair=Across(key is '0' or '1'?slim?"1.47*,16,*":"1.76*,18,*":
+                next is '0' or '1'?slim?"*,16,1.47*":"*,18,1.76*":"*,18,*",left,Gap(),right);
+            var wide=key=='1'||next=='1'||key=='3'||next=='3';
+            pair.MinHeight=wide?330:258;
+            foreach(var child in new[]{left,right})if(!double.IsNaN(child.Height))child.Height=double.NaN;
+            body.Children.Add(pair);
+        }
+        var customize=Link(Tr("Настроить обзор"),DashboardEditor);
+        customize.HorizontalAlignment=H.Center;
+        body.Children.Add(customize);
+        return body;
     }
     Control Hero(){
-        decimal total=tx.Where(t=>string.CompareOrdinal(t.Date[..7],Iso(month)[..7])<=0).Sum(Sign);
+        decimal total=Finance.Balance(all,MonthEnd);
         var balance=Money(total);
         Control Flow(string type,string title){
             bool incoming=type=="in";
-            var cash=Money(Total(monthTx,type));
+            var cash=Money(Total(Realized,type));
             var ar=Box(Center(Glyph(incoming?"ArrowDownLeft":"ArrowUpRight",incoming?"#61F0C3":"#FFA395",19)),incoming?"#3852D8B6":"#30FF9C88",22);
             ar.Width=ar.Height=mobile?30:37;
             var detail=Col(3,T(title,mobile?12:13,"#CFDCEA",500),T(cash,cash.Length>13?12:cash.Length>9?14:mobile?15:18,"#FFFFFF",660,true));
@@ -149,10 +198,14 @@ public sealed partial class LumenView
         }
         var flows=Equal(10,Flow("in",Tr("Доходы")),Flow("out",Tr("Расходы")));flows.MaxWidth=390;flows.HorizontalAlignment=H.Stretch;
         var a=Row(6,T(Tr("Общий баланс"),15,"#E1ECFA",520),IconBtn(prefs.Privacy?"EyeOff":"Eye",()=>Change(p=>p.Privacy=!p.Privacy),Tr("Скрыть или показать суммы"),null,"#D6E6F9",31));
-        var grid=Down("Auto,Auto,*,Auto",a,T(balance,balance.Length>12?25:mobile?34:43,"#FFFFFF",710),Gap(),mobile?flows:Across("*,0.39*",flows,Gap()));
-        var panel=new Border{Child=grid,Background=B("#5E061A2C"),Padding=new(mobile?18:25),CornerRadius=new(21)};
+        var forecast=Finance.Forecast(all,Today,prefs.Payday);
+        var hint=CurrentMonth?Fmt("До зарплаты · {0} в день",Money(forecast.Daily)):Tr("Кошельки, бюджет и цели");
+        var plan=Tap(Across("*,8,Auto",T(hint,mobile&&Bounds.Width<380?11.8:13,"#CAFAEF",540),Gap(),Glyph("ChevronRight","#AEEBDF",15)),()=>Go(8),"#70102C3B",32,9,10,Tr("План"));
+        plan.MaxWidth=330;plan.HorizontalAlignment=H.Left;plan.Margin=new(0,0,0,4);
+        var grid=Down("Auto,Auto,*,Auto",a,T(balance,balance.Length>12?25:mobile?32:40,"#FFFFFF",710),plan,mobile?flows:Across("*,0.39*",flows,Gap()));
+        var panel=new Border{Child=grid,Background=Sheen("#B3091B31","#59061A2C","#32071929"),Padding=new(mobile?18:25),CornerRadius=new(21)};
         return new Border{Child=panel,Height=mobile?219:258,CornerRadius=new(22),ClipToBounds=true,BorderThickness=new(1),BorderBrush=B("#45637C"),
-            Background=prefs.Wallpaper?new ImageBrush(Photo){Stretch=Stretch.UniformToFill,AlignmentX=AlignmentX.Right}:B("#0D525D")};
+            Background=prefs.Wallpaper?new ImageBrush(wallpaper??Photo){Stretch=Stretch.UniformToFill,AlignmentX=AlignmentX.Right}:B("#0D525D")};
     }
     Control Upcoming(){
         var list=subs.Where(x=>x.Active).Take(3).ToArray();
@@ -184,7 +237,7 @@ public sealed partial class LumenView
     }
     Button Operation(Entry t){
         string icon=t.Category switch{"Зарплата"=>"BriefcaseBusiness","Продукты"=>"ShoppingCart","Покупки"=>"ShoppingBag","Жильё"=>"House","Транспорт"=>"CarFront","Кафе и рестораны"=>"Coffee","Подписки"=>"Layers","Фриланс"=>"Laptop",_=>"Wallet"};
-        var name=InfoText(EntryName(t),CategoryText(t.Category)+"  ·  "+DateText(Date(t)));
+        var name=InfoText(EntryName(t),(Date(t)>Today?Tr("План")+" · ":"")+CategoryText(t.Category)+"  ·  "+DateText(Date(t))+(t.Wallet.Length==0?"":" · "+WalletName(t.Wallet)));
         return Tap(Across("Auto,12,*,6,Auto",Badge(icon,t.Type=="in"?green:"#70B9EF"),Gap(),name,Gap(),T((t.Type=="in"?"+":"−")+Money(t.Amount),14.5,t.Type=="in"?green:ink,610)),()=>Edit("tx",t),null,prefs.Compact?52:65,0);
     }
     Button SubRow(Entry s,bool brief){

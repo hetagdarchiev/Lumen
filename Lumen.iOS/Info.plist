@@ -6,6 +6,36 @@
   <string>Люмен</string>
   <key>CFBundleDevelopmentRegion</key>
   <string>ru</string>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>app.lumen.personal.quick</string>
+      <key>CFBundleURLSchemes</key><array><string>lumen-personal</string></array>
+    </dict>
+  </array>
+  <key>UIApplicationShortcutItems</key>
+  <array>
+    <dict>
+      <key>UIApplicationShortcutItemType</key><string>expense</string>
+      <key>UIApplicationShortcutItemTitle</key><string>LumenExpense</string>
+      <key>UIApplicationShortcutItemIconType</key><string>UIApplicationShortcutIconTypeAdd</string>
+    </dict>
+    <dict>
+      <key>UIApplicationShortcutItemType</key><string>receipt</string>
+      <key>UIApplicationShortcutItemTitle</key><string>LumenReceipt</string>
+      <key>UIApplicationShortcutItemIconType</key><string>UIApplicationShortcutIconTypeCapturePhoto</string>
+    </dict>
+    <dict>
+      <key>UIApplicationShortcutItemType</key><string>task</string>
+      <key>UIApplicationShortcutItemTitle</key><string>LumenTask</string>
+      <key>UIApplicationShortcutItemIconType</key><string>UIApplicationShortcutIconTypeCompose</string>
+    </dict>
+    <dict>
+      <key>UIApplicationShortcutItemType</key><string>subs</string>
+      <key>UIApplicationShortcutItemTitle</key><string>LumenSubs</string>
+      <key>UIApplicationShortcutItemIconType</key><string>UIApplicationShortcutIconTypeDate</string>
+    </dict>
+  </array>
   <key>CFBundleLocalizations</key>
   <array>
     <string>ru</string>
@@ -16,6 +46,10 @@
   </array>
   <key>LSRequiresIPhoneOS</key>
   <true/>
+  <key>NSFaceIDUsageDescription</key>
+  <string>Используйте Face ID для разблокировки Люмена на этом устройстве.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Люмен использует камеру для чтения QR-кодов и распознавания чеков на устройстве.</string>
   <key>UIDeviceFamily</key>
   <array><integer>1</integer><integer>2</integer></array>
   <key>UISupportedInterfaceOrientations</key>

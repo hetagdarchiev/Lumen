@@ -160,7 +160,7 @@ public sealed partial class LanSync
 
     // Empty frame = heartbeat. A new connection always sends a complete snapshot.
     async Task ExchangeAsync(SslStream tls, bool host, CancellationToken ct, Session session, Action ready,
-                             TcpClient? peer = null)
+                             IDisposable? peer = null)
     {
         var header = new byte[4];
         string? previous = null;
@@ -200,7 +200,7 @@ public sealed partial class LanSync
         }
     }
 
-    void CheckActive(Session session, TcpClient? peer, CancellationToken ct)
+    void CheckActive(Session session, IDisposable? peer, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         lock (gate)
@@ -210,7 +210,7 @@ public sealed partial class LanSync
         }
     }
 
-    async Task ReadAsync(SslStream tls, byte[] header, CancellationTokenSource round, Session session, TcpClient? peer)
+    async Task ReadAsync(SslStream tls, byte[] header, CancellationTokenSource round, Session session, IDisposable? peer)
     {
         // Family devices normally exchange headers every 1.3 seconds. A sleeping
         // organiser may disappear without closing TCP. Stop displaying stale

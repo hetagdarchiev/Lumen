@@ -1,2 +1,8 @@
 "CFBundleDisplayName" = "Lumen";
+"LumenExpense" = "支出";
+"LumenReceipt" = "收据";
+"LumenTask" = "任务";
+"LumenSubs" = "订阅";
+"NSFaceIDUsageDescription" = "在这台设备上使用面容 ID 解锁 Lumen。";
+"NSCameraUsageDescription" = "Lumen 使用相机在设备上扫描二维码和识别收据。";
 "NSLocalNetworkUsageDescription" = "Lumen 通过局域网与家人共享你选择的订阅，并在你的设备与电脑之间同步个人记录。";

@@ -1,0 +1,152 @@
+using System.Net;
+using System.Text.Json;
+using Avalonia.Platform.Storage;
+using static Lumen.L10n;
+
+namespace Lumen;
+
+public static partial class NativeFeatures
+{
+    public static Action? LanguageChanged { get; set; }
+    public static Func<bool>? GetAutoStart { get; set; }
+    public static Action<bool>? SetAutoStart { get; set; }
+    public static Func<bool>? GetTray { get; set; }
+    public static Action<bool>? SetTray { get; set; }
+    public static bool Desktop { get; set; }
+}
+
+// The only update URL opened by the app is the repository's fixed release page.
+// A response may suggest a version number, never a download URL or executable.
+public static class ReleaseCheck
+{
+    public static readonly Uri Page=new("https://github.com/hetagdarchiev/Lumen/releases/latest");
+    public static readonly Version Current=Version.Parse(typeof(ReleaseCheck).Assembly.GetName().Version!.ToString(3));
+    const string Endpoint="https://api.github.com/repos/hetagdarchiev/Lumen/releases/latest";
+    const int Limit=256*1024;
+    public static Version Parse(ReadOnlyMemory<byte> response)
+    {
+        if(response.Length>Limit)throw new InvalidDataException();
+        using var doc=JsonDocument.Parse(response,new(){MaxDepth=20});
+        if(doc.RootElement.ValueKind!=JsonValueKind.Object||
+            !doc.RootElement.TryGetProperty("tag_name",out var tag)||tag.ValueKind!=JsonValueKind.String||
+            (doc.RootElement.TryGetProperty("draft",out var draft)&&draft.ValueKind!=JsonValueKind.False)||
+            (doc.RootElement.TryGetProperty("prerelease",out var pre)&&pre.ValueKind!=JsonValueKind.False))
+            throw new InvalidDataException();
+        var value=tag.GetString()!;
+        if(value.StartsWith('v'))value=value[1..];
+        if(value.Length>30||!Version.TryParse(value,out var version)||version.Build<0||version.Revision>=0||version.ToString()!=value)
+            throw new InvalidDataException();
+        return version;
+    }
+    public static async Task<Version> Latest(CancellationToken cancel)
+    {
+        using var handler=new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false};
+        using var http=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(12),MaxResponseContentBufferSize=Limit};
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Lumen/"+Current);
+        http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        using var response=await http.GetAsync(Endpoint,cancel).ConfigureAwait(false);
+        if(response.StatusCode!=HttpStatusCode.OK)throw new HttpRequestException();
+        return Parse(await response.Content.ReadAsByteArrayAsync(cancel).ConfigureAwait(false));
+    }
+}
+
+public sealed partial class LumenView
+{
+    string UpdateFile=>Path.Combine(dataFolder,"updates.enabled");
+    bool AutoUpdate=>File.Exists(UpdateFile);
+    Version? newer;
+    bool checking;
+    readonly CancellationTokenSource updateLifetime=new();
+    DateTime nextCheck;
+    void CheckIfDue()
+    {
+        var now=DateTime.UtcNow;
+        if(!NativeFeatures.Desktop || now<nextCheck || closed || hostRoot?.Locked==true)return;
+        nextCheck=now.AddDays(1);
+        if(!AutoUpdate)return;
+        var last=File.GetLastWriteTimeUtc(UpdateFile);
+        if(last<=now && now-last<TimeSpan.FromDays(1)){nextCheck=last.AddDays(1);return;}
+        CheckUpdates();
+    }
+    async void CheckUpdates(TextBlock? status=null)
+    {
+        if(checking || closed)return;
+        checking=true;
+        if(status!=null)status.Text=Tr("Проверяем обновления…");
+        try
+        {
+            if(AutoUpdate)
+            {
+                nextCheck=DateTime.UtcNow.AddDays(1);
+                File.SetLastWriteTimeUtc(UpdateFile,DateTime.UtcNow);
+            }
+            var latest=await ReleaseCheck.Latest(updateLifetime.Token);
+            if(closed)return;
+            newer=latest>ReleaseCheck.Current?latest:null;
+            if(newer!=null)
+            {
+                string message=Fmt("Доступна версия {0}",latest);
+                if(status!=null)status.Text=message;
+                else if(AutoUpdate && hostRoot?.Locked!=true)Alert(message+" · "+Tr("Настройки"),6500);
+            }
+            else if(status!=null)status.Text=Tr("Установлена актуальная версия.");
+            if(page==6)Refresh();
+        }
+        catch(Exception){if(!closed && status!=null)status.Text=Tr("Не удалось проверить обновления. Попробуйте позже.");}
+        finally{checking=false;}
+    }
+    async void ReleasePage()
+    {
+        try
+        {
+            if(TopLevel.GetTopLevel(this) is {} top && await top.Launcher.LaunchUriAsync(ReleaseCheck.Page))return;
+        }
+        catch { }
+        Alert(ReleaseCheck.Page.ToString(),7000);
+    }
+    Control LocalToggle(string label,bool value,Action<bool> apply)
+    {
+        bool changing=false;
+        var toggle=new ToggleSwitch{IsChecked=value,OffContent="",OnContent="",Width=54,MinWidth=0,VerticalAlignment=V.Center};
+        toggle.IsCheckedChanged+=(_,_)=>{
+            if(changing)return;
+            changing=true;
+            try {apply(toggle.IsChecked==true);}
+            catch {toggle.IsChecked=toggle.IsChecked!=true;Alert(Tr("Не удалось сохранить настройки."));}
+            finally{changing=false;}
+        };
+        return Across("*,Auto",T(label,14.5,ink,490,true),toggle);
+    }
+    void VersionsPanel()
+    {
+        var status=T(newer!=null?Fmt("Доступна версия {0}",newer):Fmt("Установлена версия {0}",ReleaseCheck.Current),15,accent,600,true);
+        var body=Col(11,status,
+            T(Tr("Проверка обращается к GitHub. Личные записи остаются на устройстве. Новую версию вы устанавливаете самостоятельно."),14,muted,450,true),
+            Primary(Tr("Проверить обновления"),()=>CheckUpdates(status),"Download"),
+            Soft(Tr("Открыть релизы на GitHub"),ReleasePage));
+        if(NativeFeatures.Desktop)
+        {
+            body.Children.Add(LocalToggle(Tr("Проверять раз в сутки"),AutoUpdate,on=>{
+                if(on){File.WriteAllText(UpdateFile,"1");CheckUpdates(status);}
+                else File.Delete(UpdateFile);
+            }));
+            body.Children.Add(Rule());
+            if(NativeFeatures.GetTray is {} tray && NativeFeatures.SetTray is {} setTray)
+                body.Children.Add(LocalToggle(Tr("При сворачивании убирать в трей"),tray(),setTray));
+            if(NativeFeatures.GetAutoStart is {} startup && NativeFeatures.SetAutoStart is {} setStartup)
+                body.Children.Add(LocalToggle(Tr("Запускать при входе в Windows"),startup(),setStartup));
+            body.Children.Add(T(Tr("Горячие клавиши в приложении"),15,ink,610,true));
+            string key=OperatingSystem.IsMacOS()?"⌘":"Ctrl + ";
+            foreach(var pair in new[]{("N",Tr("Расход")),("T",Tr("Задача")),("B",Tr("Подписки")),("R",Tr("Распознать чек")),("L",Tr("Заблокировать сейчас"))})
+                body.Children.Add(Across("*,Auto",T(pair.Item2,14,muted,480,true),T(key+pair.Item1,14,accent,600)));
+        }
+        body.Children.Add(Soft(Tr("Сохранить лицензии компонентов"),()=>
+        {
+            using var stream=typeof(ReleaseCheck).Assembly.GetManifestResourceStream("Lumen.notices.txt");
+            if(stream==null){Alert(Tr("Не удалось прочитать файл."));return;}
+            using var reader=new StreamReader(stream);
+            SaveFile("txt",reader.ReadToEnd());
+        }));
+        Modal(Tr("Приложение и обновления"),body);
+    }
+}

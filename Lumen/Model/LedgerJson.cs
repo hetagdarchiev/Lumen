@@ -9,13 +9,14 @@ using System.Text.Json;
 
 namespace Lumen;
 
-// The web client understands version 1 and ignores our private revision metadata.
+// Read historical v1 backups. Emit v2 only when a v1 reader could lose fields.
 // A manual codec keeps the file small, trim-safe and independent of a platform serializer.
 internal static class LedgerJson
 {
     private const int MaxLength = 5_000_000;
     private const int MaxRows = 20_000;
-    private static readonly string[] Kinds = ["tx", "subs", "tasks"];
+    private static readonly string[] LegacyKinds = ["tx", "subs", "tasks"];
+    private static readonly string[] Kinds = [..LegacyKinds, "wallet", "move", "repeat", "budget", "goal", "debt"];
     private static readonly JsonWriterOptions Options = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private static string Encode(Action<Utf8JsonWriter> write)
@@ -39,6 +40,7 @@ internal static class LedgerJson
         w.WriteBoolean("compact", p.Compact);
         w.WriteBoolean("wallpaper", p.Wallpaper);
         w.WriteBoolean("notifications", false);
+        if (p.Payday != 1) w.WriteNumber("payday", p.Payday);
         w.WriteEndObject();
     }
 
@@ -50,8 +52,28 @@ internal static class LedgerJson
         w.WriteString("date", e.Date);
         if (e.Kind != "tasks") w.WriteNumber("amount", decimal.Truncate(100m * e.Amount) / 100m);
         if (e.Kind != "subs") w.WriteString("note", e.Note);
+        if (e.Kind is "tx" or "repeat" or "subs" or "move" && e.Wallet != "") w.WriteString("wallet", e.Wallet);
         switch (e.Kind)
         {
+            case "move":
+                w.WriteString("destination", e.Destination);
+                break;
+            case "budget":
+                w.WriteString("category", e.Category);
+                break;
+            case "goal":
+                w.WriteNumber("progress", e.Progress);
+                w.WriteNumber("plan", e.Plan);
+                break;
+            case "debt":
+                w.WriteString("type", e.Type);
+                w.WriteNumber("progress", e.Progress);
+                break;
+            case "repeat":
+                w.WriteString("period", e.Period);
+                w.WriteNumber("anchor", e.Anchor);
+                w.WriteBoolean("active", e.Active);
+                goto case "tx";
             case "tx":
                 w.WriteString("type", e.Type);
                 w.WriteString("category", e.Category);
@@ -75,14 +97,19 @@ internal static class LedgerJson
     internal static string Write(Book book)
     {
         if (book.Rows.Values.Count(r => r.Value != null) > MaxRows) throw TooLarge();
+        bool modern = book.Settings.Payday != 1 || book.Settings.Theme is "oled" or "auto" ||
+            book.Settings.Currency is not ("RUB" or "USD" or "EUR" or "KZT" or "BYN" or "UAH" or "GEL" or "UZS") ||
+            book.Settings.Accent is not ("mint" or "blue" or "lilac" or "amber") ||
+            book.Rows.Values.Any(r => r.Value is { } e &&
+                (!LegacyKinds.Contains(e.Kind) || e.Kind is "tx" or "subs" && e.Wallet != ""));
         var text = Encode(w =>
         {
             w.WriteStartObject();
-            w.WriteNumber("version", 1);
+            w.WriteNumber("version", modern ? 2 : 1);
             w.WriteBoolean("demo", book.Settings.Demo);
             w.WritePropertyName("settings");
             ProfileFields(w, book.Settings);
-            foreach (string kind in Kinds)
+            foreach (string kind in modern ? Kinds : LegacyKinds)
             {
                 w.WriteStartArray(kind);
                 foreach (var row in book.Rows.Values)
@@ -123,8 +150,30 @@ internal static class LedgerJson
         };
         if (kind != "tasks") e.Amount = v.GetProperty("amount").GetDecimal();
         if (kind != "subs") e.Note = Str(v, "note");
+        if (kind is "tx" or "subs" or "move" or "repeat" && v.TryGetProperty("wallet", out _))
+            e.Wallet = Str(v, "wallet");
         switch (kind)
         {
+            case "move":
+                e.Destination = Str(v, "destination");
+                break;
+            case "budget":
+                e.Category = Str(v, "category");
+                break;
+            case "goal":
+                e.Progress = v.GetProperty("progress").GetDecimal();
+                e.Plan = v.GetProperty("plan").GetDecimal();
+                break;
+            case "debt":
+                e.Type = Str(v, "type");
+                e.Progress = v.GetProperty("progress").GetDecimal();
+                break;
+            case "repeat":
+                e.Period = Str(v, "period");
+                e.Active = v.GetProperty("active").GetBoolean();
+                e.Anchor = v.GetProperty("anchor").GetInt32();
+                if (e.Anchor == 0) throw Invalid();
+                goto case "tx";
             case "tx":
                 e.Type = Str(v, "type");
                 e.Category = Str(v, "category");
@@ -159,7 +208,8 @@ internal static class LedgerJson
         {
             using var doc = JsonDocument.Parse(json.AsMemory(json[0] == '\uFEFF' ? 1 : 0));
             var root = doc.RootElement;
-            if (root.GetProperty("version").GetInt32() != 1) throw Invalid();
+            int version = root.GetProperty("version").GetInt32();
+            if (version is not (1 or 2)) throw Invalid();
             var s = root.GetProperty("settings");
             var book = new Book();
             var p = book.Settings;
@@ -172,6 +222,7 @@ internal static class LedgerJson
             p.Privacy = s.GetProperty("privacy").GetBoolean();
             p.Compact = s.GetProperty("compact").GetBoolean();
             p.Wallpaper = s.GetProperty("wallpaper").GetBoolean();
+            if (s.TryGetProperty("payday", out var payday)) p.Payday = payday.GetInt32();
             p.Validate();
 
             var stamps = new Dictionary<string, long>(StringComparer.Ordinal);
@@ -188,13 +239,13 @@ internal static class LedgerJson
             }
             else
             {
-                if (!allowLegacy) throw Invalid();
+                if (!allowLegacy || version != 1) throw Invalid();
                 // Legacy records supersede untouched defaults, never newer local edits.
                 book.ProfileTime = 1;
             }
 
             int count = 0;
-            foreach (string kind in Kinds)
+            foreach (string kind in version == 2 ? Kinds : LegacyKinds)
             {
                 foreach (var item in root.GetProperty(kind).EnumerateArray())
                 {

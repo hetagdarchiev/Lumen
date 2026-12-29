@@ -1,0 +1,25 @@
+<Project>
+  <!-- Offline OCR. Fetch pinned dependencies during the build, never on a user's device. -->
+  <PropertyGroup>
+    <OcrDir>$(MSBuildProjectDirectory)/obj/ocr-v1</OcrDir>
+    <OcrModels>https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0</OcrModels>
+  </PropertyGroup>
+  <ItemGroup>
+    <_OcrFile Include="tesseract.aar" Source="https://jitpack.io/cz/adaptech/tesseract4android/tesseract4android/4.9.0/tesseract4android-4.9.0.aar" Digest="BCE5D6413A1A5AE3D7240033FBBC851BA3217D0A08D9769400E17A077F42CB2A" />
+    <_OcrFile Include="eng.traineddata" Source="$(OcrModels)/eng.traineddata" Digest="7D4322BD2A7749724879683FC3912CB542F19906C83BCC1A52132556427170B2" />
+    <_OcrFile Include="rus.traineddata" Source="$(OcrModels)/rus.traineddata" Digest="E16E5E036CCE1D9EC2B00063CF8B54472625B9E14D893A169E2B0DEDEB4DF225" />
+    <_OcrFile Include="spa.traineddata" Source="$(OcrModels)/spa.traineddata" Digest="6F2E04D02774A18F01BED44B1111F2CD7F3BA7AC9DC4373CD3F898A40EA6B464" />
+    <_OcrFile Include="chi_sim.traineddata" Source="$(OcrModels)/chi_sim.traineddata" Digest="A5FCB6F0DB1E1D6D8522F39DB4E848F05984669172E584E8D76B6B3141E1F730" />
+    <_OcrFile Include="jpn.traineddata" Source="$(OcrModels)/jpn.traineddata" Digest="1F5DE9236D2E85F5FDF4B3C500F2D4926F8D9449F28F5394472D9E8D83B91B4D" />
+    <AndroidLibrary Include="$(OcrDir)/tesseract.aar" Bind="false"/>
+    <AndroidAsset Include="$(OcrDir)/eng.traineddata;$(OcrDir)/rus.traineddata;$(OcrDir)/spa.traineddata;$(OcrDir)/chi_sim.traineddata;$(OcrDir)/jpn.traineddata">
+      <Link>ocr/%(Filename)%(Extension)</Link>
+    </AndroidAsset>
+  </ItemGroup>
+  <Target Name="PrepareOfflineOcr" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <MakeDir Directories="$(OcrDir)" />
+    <DownloadFile SourceUrl="%(_OcrFile.Source)" DestinationFolder="$(OcrDir)" DestinationFileName="%(_OcrFile.Identity)"
+                  Condition="!Exists('$(OcrDir)/%(_OcrFile.Identity)')" Retries="2" RetryDelayMilliseconds="2000"/>
+    <VerifyFileHash File="$(OcrDir)/%(_OcrFile.Identity)" Hash="%(_OcrFile.Digest)" Algorithm="SHA256"/>
+  </Target>
+</Project>

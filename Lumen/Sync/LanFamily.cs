@@ -48,7 +48,7 @@ public sealed partial class LanSync
         await ExpectGrant(tls, ct);
     }
 
-    async Task AdmitDeviceAsync(SslStream tls, Session session, TcpClient peer, byte[] pin, CancellationToken ct)
+    async Task AdmitDeviceAsync(SslStream tls, Session session, IDisposable peer, byte[] pin, CancellationToken ct)
     {
         byte[] challenge = RandomNumberGenerator.GetBytes(32);
         await tls.WriteAsync(challenge, ct);
@@ -67,7 +67,7 @@ public sealed partial class LanSync
 
         byte[] identity = SHA256.HashData(publicKey);
         bool allowed;
-        TcpClient? previous;
+        IDisposable? previous;
         lock (gate)
         {
             ct.ThrowIfCancellationRequested();

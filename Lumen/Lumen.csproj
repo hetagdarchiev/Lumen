@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup>
-  <TargetFramework>net9.0</TargetFramework>
+  <TargetFramework>net10.0</TargetFramework>
+  <Version>2.0.0</Version>
   <Nullable>enable</Nullable>
   <ImplicitUsings>enable</ImplicitUsings>
-  <LangVersion>13</LangVersion>
+  <LangVersion>14</LangVersion>
   <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
  </PropertyGroup>
  <PropertyGroup Condition="'$(LumenAndroid)' == 'true'">
@@ -11,12 +12,15 @@
   <OutputPath>bin/$(Configuration)/android-shared/</OutputPath>
  </PropertyGroup>
  <ItemGroup>
+  <PackageReference Include="ZXing.Net" Version="0.16.11" />
+  <PackageReference Include="SkiaSharp" Version="2.88.9" />
   <PackageReference Include="QRCoder" Version="1.7.0" />
-  <PackageReference Include="Avalonia" Version="11.3.8" />
-  <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.8" />
-  <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.8" />
+  <PackageReference Include="Avalonia" Version="11.3.24" />
+  <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+  <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.24" />
   <AvaloniaResource Include="Assets\**" />
   <AvaloniaResource Remove="Assets/Fonts/*.otf" Condition="'$(LumenAndroid)' == 'true'" />
   <EmbeddedResource Include="Localization/*.json" LogicalName="Lumen.strings.%(Filename).json" WithCulture="false" />
+  <EmbeddedResource Include="../THIRD-PARTY-NOTICES.txt" LogicalName="Lumen.notices.txt" WithCulture="false" />
  </ItemGroup>
 </Project>

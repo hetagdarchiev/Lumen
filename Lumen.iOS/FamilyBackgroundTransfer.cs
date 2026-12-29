@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using Avalonia.Controls.ApplicationLifetimes;
 using Foundation;
 using UIKit;
@@ -14,18 +15,41 @@ sealed class FamilyBackgroundTransfer : IDisposable
     readonly NSObject[] observers;
     bool requested;
     Action? finish;
+    readonly List<UIView> covers=new();
 
     public FamilyBackgroundTransfer()
     {
         observers =
         [
-            UIApplication.Notifications.ObserveWillResignActive(TryBegin),
-            UIApplication.Notifications.ObserveDidEnterBackground(TryBegin),
+            UIApplication.Notifications.ObserveWillResignActive((sender,args)=>
+            {
+                if(covers.Count==0)
+                    foreach(var scene in UIApplication.SharedApplication.ConnectedScenes)
+                        if(scene is UIWindowScene windowScene)
+                            foreach(var window in windowScene.Windows)
+                            {
+                                if(!window.IsKeyWindow)continue;
+                                var cover=new UIView(window.Bounds) {
+                                    AutoresizingMask=UIViewAutoresizing.FlexibleWidth|UIViewAutoresizing.FlexibleHeight,
+                                    BackgroundColor=UIColor.FromRGB(10,18,31) };
+                                window.AddSubview(cover);
+                                covers.Add(cover);
+                            }
+                TryBegin(sender,args);
+            }),
+            UIApplication.Notifications.ObserveDidEnterBackground((sender,args)=>
+            {
+                NativeFeatures.Background();
+                TryBegin(sender,args);
+            }),
             UIApplication.Notifications.ObserveWillEnterForeground((_, _) => finish?.Invoke()),
             UIApplication.Notifications.ObserveDidBecomeActive((_, _) =>
             {
                 finish?.Invoke();
                 requested = false;
+                NativeFeatures.Foreground();
+                foreach(var cover in covers){cover.RemoveFromSuperview();cover.Dispose();}
+                covers.Clear();
             }),
             UIApplication.Notifications.ObserveWillTerminate((_, _) => finish?.Invoke())
         ];
@@ -34,7 +58,7 @@ sealed class FamilyBackgroundTransfer : IDisposable
     void TryBegin(object? sender, NSNotificationEventArgs args)
     {
         if (requested || Avalonia.Application.Current?.ApplicationLifetime is not
-            ISingleViewApplicationLifetime { MainView: LumenView view } || !view.FamilyTransferPending) return;
+            ISingleViewApplicationLifetime { MainView: SecureRoot { View: LumenView view } } || !view.FamilyTransferPending) return;
         requested = true;
 
         // Notifications, the scheduled timer and UIKit's expiration handler

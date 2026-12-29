@@ -1,2 +1,8 @@
 "CFBundleDisplayName" = "Lumen";
+"LumenExpense" = "支出";
+"LumenReceipt" = "レシート";
+"LumenTask" = "タスク";
+"LumenSubs" = "サブスクリプション";
+"NSFaceIDUsageDescription" = "この端末で Face ID を使って Lumen のロックを解除します。";
+"NSCameraUsageDescription" = "Lumen はカメラを使い、端末上で QR コードとレシートを読み取ります。";
 "NSLocalNetworkUsageDescription" = "Lumen はローカルネットワーク上の端末に接続して、選択したサブスクリプションを家族と共有し、個人の記録をお使いのパソコンと同期します。";

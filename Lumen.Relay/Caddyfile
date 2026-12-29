@@ -1,0 +1,3 @@
+{$LUMEN_DOMAIN} {
+    reverse_proxy relay:8080
+}

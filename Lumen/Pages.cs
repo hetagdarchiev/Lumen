@@ -1,4 +1,6 @@
 using static Lumen.L10n;
+using Avalonia.Input;
+using Avalonia.Automation;
 namespace Lumen;
 public sealed partial class LumenView
 {
@@ -15,6 +17,7 @@ public sealed partial class LumenView
     Control Records(){
         var values=showAll?tx:monthTx;
         var toolbar=Col(13,Tabs(Tr("Все"),Tr("Расходы"),Tr("Доходы")));
+        toolbar.Children.Add(Tap(Center(Row(9,Glyph("Receipt",accent,18),T(Tr("Распознать чек"),14,accent,570))),StartReceipt,smallBg,42,5));
         var check=new CheckBox{Content=Tr("Все даты"),IsChecked=showAll,FontSize=14,Foreground=B(ink)};
         check.IsCheckedChanged+=(_,_)=>{showAll=check.IsChecked==true;Refresh();};
         var possible=new[]{Tr("Все категории")}.Concat(tx.Select(t=>t.Category).Distinct().Order()).ToArray();
@@ -34,7 +37,7 @@ public sealed partial class LumenView
         var search=Input(query,kind=="tx"?Tr("Найти операцию"):Tr("Найти задачу"),200);
         var output=new ContentControl{HorizontalContentAlignment=H.Stretch};
         void Draw(){
-            var items=source().Where(t=>(EntryName(t)+" "+(kind=="tx"?CategoryText(t.Category):"")+" "+t.Note).Contains(query,StringComparison.CurrentCultureIgnoreCase)).Take(limit+1).ToList();
+            var items=source().Where(t=>query==""||(EntryName(t)+" "+(kind=="tx"?CategoryText(t.Category):"")+" "+t.Note).Contains(query,StringComparison.CurrentCultureIgnoreCase)).Take(limit+1).ToList();
             var list=Col(9,ListRows(items.Take(limit).Select(row),()=>Edit(kind)));
             if(items.Count>limit)list.Children.Add(Soft(Tr("Показать ещё"),()=>{limit+=60;Draw();}));
             output.Content=list;
@@ -64,13 +67,17 @@ public sealed partial class LumenView
         var top=Across("*,Auto",Tap(Row(6,T(MonthText(date),mobile?Bounds.Width<390?13:15:19,ink,630),Glyph("ChevronDown",muted,16)),()=>ChooseMonth(true),null,42,0),
           Row(1,IconBtn("ChevronLeft",()=>Move(-1),Tr("Назад"),size:30),Tap(Center(T(Tr("Сегодня"),13,accent,550)),()=>{date=Today;Refresh();},smallBg,34,8),IconBtn("ChevronRight",()=>Move(1),Tr("Вперёд"),size:30)));
         var grid=Col(6,top,Equal(2,Week.Select(t=>(Control)Center(T(t,13,muted))).ToArray()));
-        var map=all.Where(e=>e.Kind!="subs"||e.Active).ToLookup(t=>t.Date);
+        var map=all.Where(e=>e.Kind switch
+        {
+            "subs" or "repeat"=>e.Active, "goal" or "debt"=>e.Amount>e.Progress,
+            "move" or "tx" or "tasks"=>true, _=>false
+        }).ToLookup(t=>t.Date);
         for(int w=0;w<6;w++){
             var row=first.AddDays(w*7);if(w>3&&row.Month!=start.Month)break;
             var cells=new List<Control>();
             for(int j=0;j<7;j++){
                 var d=row.AddDays(j);var cur=d==date;
-                var days=map[Iso(d)].Select(e=>e.Kind).Distinct();
+                var days=map[Iso(d)].Select(e=>e.Kind is "subs" or "tasks"?e.Kind:"tx").Distinct();
                 var dots=Row(3);dots.Height=5;
                 foreach(var kind in days)dots.Children.Add(new Border{Width=5,Height=5,CornerRadius=new(3),Background=B(cur?contrast:kind=="tx"?green:kind=="subs"?"#6EBAF6":"#C1A1FC")});
                 var cell=Tap(Center(Col(5,Center(T(d.Day.ToString(),14,cur?contrast:d.Month!=date.Month?muted:d==Today?accent:ink,cur||d==Today?710:500)),Center(dots))),()=>{date=d;Refresh();},cur?accent:d.Month!=date.Month?null:field,mobile?44:57,0);
@@ -81,7 +88,7 @@ public sealed partial class LumenView
         double fs=mobile&&Bounds.Width<385?10.5:12;
         grid.Children.Add(Center(Row(9,T(Tr("● Задачи"),fs,"#AC93E7"),T(Tr("● Подписки"),fs,"#579FD6"),T(Tr("● Операции"),fs,green))));
         var items=map[Iso(date)].OrderBy(e=>e.Time);
-        var schedule=Card(Col(10,Heading(DateText(date),IconBtn("Plus",AddMenu,Tr("Добавить"),field)),ListRows(items.Select(e=>e.Kind switch{"tx"=>(Control)Operation(e),"subs"=>SubRow(e,true),_=>TaskRow(e,true)}),()=>Edit("tasks",when:date))));
+        var schedule=Card(Col(10,Heading(DateText(date),IconBtn("Plus",AddMenu,Tr("Добавить"),field)),ListRows(items.Select(e=>e.Kind switch{"tx"=>(Control)Operation(e),"subs"=>SubRow(e,true),"tasks"=>TaskRow(e,true),_=>PlanRow(e)}),()=>Edit("tasks",when:date))));
         var calendar=Card(grid,mobile?12:20);
         if(mobile)return Col(15,calendar,schedule);
         calendar.VerticalAlignment=schedule.VerticalAlignment=V.Top;
@@ -94,16 +101,21 @@ public sealed partial class LumenView
         meter.Child=bar;return meter;
     }
     Control Analytics(){
+        var realized=Realized;
         var breakdown=Col(12,Heading(Tr("За месяц")),Tabs(Tr("Расходы"),Tr("Доходы")));
-        string type=filter==0?"out":"in";var total=Total(monthTx,type);
-        foreach(var group in monthTx.Where(t=>t.Type==type).GroupBy(t=>t.Category).OrderByDescending(g=>g.Sum(e=>e.Amount))){
+        string type=filter==0?"out":"in";var total=Total(realized,type);
+        foreach(var group in realized.Where(t=>t.Type==type).GroupBy(t=>t.Category).OrderByDescending(g=>g.Sum(e=>e.Amount))){
             var part=group.Sum(t=>t.Amount);
             var pct=(double)(part/total);
             var desc=Across("*,Auto",T(CategoryText(group.Key),14),T(Money(part)+"  ·  "+pct.ToString("P0",Locale),13,muted,530));
             breakdown.Children.Add(Tap(Col(9,desc,Progress(pct,filter==0?"#B197EB":green)),()=>{category=group.Key;page=1;filter=type=="in"?2:1;query="";showAll=false;Refresh(true);},null,48,0));
         }
         if(total==0)breakdown.Children.Add(Empty("ChartSpline",Tr("Пока нет операций за месяц")));
-        return Col(16,Metrics(monthTx),Chart(),Card(breakdown));
+        var commentary=Insights();
+        var body=Col(16,Metrics(realized),Chart());
+        if(commentary!=null)body.Children.Add(commentary);
+        body.Children.Add(Card(breakdown));
+        return body;
     }
     Control Chart(){
         var selector=Select(mobile?[Tr("12 мес."),Tr("6 мес."),Tr("30 дней"),Tr("7 дней")]:[Tr("12 месяцев"),Tr("6 месяцев"),Tr("30 дней"),Tr("7 дней")],range);
@@ -111,21 +123,39 @@ public sealed partial class LumenView
         selector.SelectionChanged+=(_,_)=>{if(selector.SelectedIndex>=0&&range!=selector.SelectedIndex){range=selector.SelectedIndex;Refresh();}};
         bool calendar=range<2;int n=new[]{12,6,30,7}[range];
         var end=month.Year==Today.Year&&month.Month==Today.Month?Today:month.AddMonths(1).AddDays(-1);
-        var grouped=tx.ToLookup(t=>calendar?t.Date[..7]:t.Date);
-        var labels=new List<string>();var income=new List<decimal>();var expenses=new List<decimal>();
+        string boundary=Iso(end);
+        string first=Iso(calendar?month.AddMonths(1-n):end.AddDays(1-n));
+        var grouped=tx.Where(t=>string.CompareOrdinal(t.Date,boundary)<=0&&string.CompareOrdinal(t.Date,first)>=0)
+            .ToLookup(t=>calendar?t.Date[..7]:t.Date);
+        var points=new List<DateTime>();var labels=new List<string>();var income=new List<decimal>();var expenses=new List<decimal>();
         for(int i=1-n;i<=0;i++){
             var d=calendar?month.AddMonths(i):end.AddDays(i);
+            points.Add(d);
             labels.Add(calendar?Months[d.Month-1]:ChartDay(d,Months[d.Month-1]));
             var values=grouped[calendar?Iso(d)[..7]:Iso(d)];
             income.Add(Total(values,"in"));expenses.Add(Total(values,"out"));
         }
         var label=T(Tr("●  Доходы"),13,green,520);var exp=T(Tr("●  Расходы"),13,coral,520);
-        var legend=Equal(8,label,exp);
+        var stamp=T("",12,muted,530);
+        var legend=Across("*,*,Auto",label,exp,stamp);
+        void Inspect(int index)
+        {
+            var when=points[index];
+            var entries=grouped[calendar?Iso(when)[..7]:Iso(when)].ToList();
+            var items=Col(12,Metrics(entries),ListRows(entries.Take(40).Select(t=>(Control)Operation(t)),()=>Edit("tx",null,when)));
+            items.Children.Add(Soft(calendar?Tr("Открыть операции"):Tr("Календарь"),()=>
+            {
+                if(calendar){month=when;Go(1);}else{date=when;Go(4);}
+            }));
+            Modal(calendar?MonthText(when):DisplayDate(when,true),items);
+        }
         var head=Heading(mobile&&Bounds.Width<405?Tr("Динамика"):Tr("Динамика финансов"),selector);
         Control display=income.Max()+expenses.Max()==0?Empty("ChartSpline",Tr("За этот период операций нет"),()=>Edit("tx")):
           new Trend(income,expenses,labels,ShortMoney,green,coral,muted,line,(i)=>{
-            label.Text=Tr("●  Доходы")+(i<0?"":"  "+Money(income[i]));exp.Text=Tr("●  Расходы")+(i<0?"":"  "+Money(expenses[i]));
-          });
+            stamp.Text=i<0?"":labels[i];
+            label.Text=i<0?Tr("●  Доходы"):"●  "+Money(income[i]);
+            exp.Text=i<0?Tr("●  Расходы"):"●  "+Money(expenses[i]);
+          },Inspect);
         var result=Card(Down("Auto,9,Auto,18,*",head,Gap(),legend,Gap(),display));
         result.Height=mobile?275:page==5?375:330;return result;
     }
@@ -141,15 +171,40 @@ internal sealed class Trend:Control
     const double Axis=55, RightPadding=23;
     double PlotWidth=>Bounds.Width-Axis-RightPadding;
     int selected=-1;
-    public Trend(List<decimal> a,List<decimal> b,List<string> labels,Func<decimal,string> fmt,string green,string red,string muted,string line,Action<int> hover){
+    public Trend(List<decimal> a,List<decimal> b,List<string> labels,Func<decimal,string> fmt,string green,string red,string muted,string line,Action<int> hover,Action<int> inspect){
         this.a=a;this.b=b;this.fmt=fmt;this.labels=labels;this.green=green;this.red=red;this.muted=muted;this.line=line;
         var raw=(double)Math.Max(a.Max(),b.Max())/4;
         var unit=Math.Pow(10,Math.Floor(Math.Log10(raw)));
         step=new[]{1,1.25,1.5,2,2.5,3,4,5,6,7.5,8,9,10}.FirstOrDefault(n=>n*unit>=raw,10)*unit;
-        void Set(double x){selected=Math.Clamp((int)Math.Round((x-Axis)/Math.Max(1,PlotWidth)*(a.Count-1)),0,a.Count-1);hover(selected);InvalidateVisual();}
-        PointerMoved+=(_,e)=>Set(e.GetPosition(this).X);
-        PointerPressed+=(_,e)=>Set(e.GetPosition(this).X);
-        PointerExited+=(_,_)=>{selected=-1;hover(-1);InvalidateVisual();};
+        Focusable=true;
+        var hint=Tr("Выберите точку графика, чтобы открыть операции.");
+        AutomationProperties.SetName(this,hint);
+        Cursor=new Cursor(StandardCursorType.Hand);
+        void Select(int index)
+        {
+            if(selected==index)return;
+            selected=index;
+            AutomationProperties.SetName(this,index<0?hint:labels[index]+" · "+Tr("Доходы")+" "+fmt(a[index])+" · "+Tr("Расходы")+" "+fmt(b[index]));
+            hover(index);InvalidateVisual();
+        }
+        int AtX(double x)=>Math.Clamp((int)Math.Round((x-Axis)/Math.Max(1,PlotWidth)*(a.Count-1)),0,a.Count-1);
+        PointerMoved+=(_,e)=>Select(AtX(e.GetPosition(this).X));
+        PointerPressed+=(_,e)=>Select(AtX(e.GetPosition(this).X));
+        PointerExited+=(_,_)=>{if(!IsKeyboardFocusWithin)Select(-1);};
+        Tapped+=(_,e)=>{inspect(AtX(e.GetPosition(this).X));e.Handled=true;};
+        GotFocus+=(_,_)=>{if(selected<0)Select(a.Count-1);};
+        LostFocus+=(_,_)=>Select(-1);
+        KeyDown+=(_,e)=>
+        {
+            switch(e.Key)
+            {
+                case Key.Left: Select(Math.Max(0,selected-1));break;
+                case Key.Right: Select(Math.Min(a.Count-1,selected+1));break;
+                case Key.Enter:case Key.Space:inspect(Math.Max(0,selected));break;
+                default:return;
+            }
+            e.Handled=true;
+        };
     }
     public override void Render(DrawingContext dc){
         base.Render(dc);

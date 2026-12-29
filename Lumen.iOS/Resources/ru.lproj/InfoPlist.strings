@@ -1,2 +1,8 @@
 "CFBundleDisplayName" = "Люмен";
+"LumenExpense" = "Расход";
+"LumenReceipt" = "Чек";
+"LumenTask" = "Задача";
+"LumenSubs" = "Подписки";
+"NSFaceIDUsageDescription" = "Используйте Face ID для разблокировки Люмена на этом устройстве.";
+"NSCameraUsageDescription" = "Люмен использует камеру для чтения QR-кодов и распознавания чеков на устройстве.";
 "NSLocalNetworkUsageDescription" = "Люмен подключается к устройствам в домашней сети для обмена выбранными подписками с семьёй и синхронизации личных записей с вашим компьютером.";

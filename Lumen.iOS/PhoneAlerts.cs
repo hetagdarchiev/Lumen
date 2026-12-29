@@ -20,6 +20,7 @@ internal static class PhoneAlerts
             if (ask)
                 await center.RequestAuthorizationAsync(UNAuthorizationOptions.Alert | UNAuthorizationOptions.Sound);
             center.RemoveAllPendingNotificationRequests();
+            if(Alerts.Private||items.Count==0&&!ask)center.RemoveAllDeliveredNotifications();
             if (items.Count == 0 && !ask) return new ScheduleResult(true,Tr("Напоминания отключены."));
             var settings = await center.GetNotificationSettingsAsync();
             if (settings.AuthorizationStatus != UNAuthorizationStatus.Authorized &&
