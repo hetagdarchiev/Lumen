@@ -1,152 +1,85 @@
 <p align="center">
-  <img src="Lumen/Assets/icon.png" width="82" alt="Знак Люмена">
+  <b>English</b> · <a href="README.ru.md">Русский</a> · <a href="docs/QUICKSTART.md#es">Español</a> · <a href="docs/QUICKSTART.md#zh">简体中文</a> · <a href="docs/QUICKSTART.md#ja">日本語</a>
 </p>
 
-<h1 align="center">Люмен</h1>
-<p align="center"><b>Личные финансы, подписки и планы на день</b></p>
-<p align="center">
-  <a href="https://github.com/hetagdarchiev/Lumen/releases/tag/v1.3.0">Скачать 1.3.0</a> ·
-  <a href="#family">Создать семью</a> ·
-  <a href="#background">Фоновый обмен</a> ·
-  <a href="#sync">Подключить телефон</a> ·
-  <a href="docs/GUIDE.txt">Инструкция</a> ·
-  <a href="docs/BUILD.md">Собрать из исходников</a>
-</p>
-
-Люмен помогает понять, сколько денег осталось, за какие сервисы скоро спишут плату и что нужно сделать сегодня. Приложение открывается без браузера и сохраняет записи на устройстве. Подписками можно делиться с семьёй в домашней сети. Для работы не нужны регистрация и интернет.
+<h1 align="center"><img src="Lumen/Assets/mark.png" width="32" alt=""> Lumen</h1>
 
 <p align="center">
-  <img src="Preview/home-1250.png" width="78%" alt="Обзор на компьютере с балансом, графиком, подписками и задачами">
-  <img src="Preview/home-390.png" width="19.6%" alt="Обзор на телефоне с нижней панелью навигации">
+  <b>Track expenses and see what your subscriptions cost each month and year.</b><br>
+  Sync over Wi-Fi and choose which subscriptions your family can see.
 </p>
 
-> На экранах показаны вымышленные данные. Чтобы начать с чистого листа, откройте **Настройки → Убрать примеры**. Личные записи сохранятся.
+<p align="center">
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Android.apk">Download Android APK</a></b> ·
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Windows-x64.exe">Windows x64</a></b> ·
+  <b><a href="#downloads">macOS, Linux &amp; ARM64</a></b> ·
+  <a href="https://github.com/hetagdarchiev/Lumen/releases/latest">Latest release</a>
+</p>
 
-## Скачать
+![Lumen showing income and expense trends on desktop and a list of upcoming subscription renewals on a phone. All figures are sample data.](Preview/en/overview.png)
 
-| Платформа | Файл | Как запустить |
+Lumen is an offline personal finance app for Android, Windows, macOS and Linux. It saves your entries on your device. Try it with sample data. No account or bank connection is required.
+
+## Downloads
+
+| Platform | Lumen 1.3.0 | Getting started |
 | --- | --- | --- |
-| Windows | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Windows-x64.exe) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Windows-arm64.exe) | На большинстве ПК достаточно открыть EXE для x64. Устанавливать .NET отдельно не нужно. |
-| Android | [Универсальный APK](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Android.apk) | Откройте APK на телефоне и подтвердите установку. Сборка для Android 6 и выше. |
-| macOS | [Apple Silicon](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-macOS-Apple-Silicon.zip) · [Intel](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-macOS-Intel.zip) | Распакуйте ZIP и перенесите `Lumen.app` в «Программы». |
-| Linux | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Linux-x64.tar.gz) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Linux-arm64.tar.gz) | Распакуйте архив и запустите `./Lumen/Lumen`. Нужны glibc и X11 либо XWayland. |
-| iPhone и iPad | [Проект iOS](Lumen.iOS) · [Сборка на Mac](docs/BUILD.md#iphone) | Готового IPA нет. Для установки нужны Xcode, сертификат и профиль подписи Apple. |
+| Android 6+ | [Signed APK](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Android.apk) | Open the APK on your phone. This build is distributed outside the Play Store. |
+| Windows | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Windows-x64.exe) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Windows-arm64.exe) | Run the EXE. Most PCs use x64. The .NET runtime is included. |
+| macOS | [Apple silicon](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-macOS-Apple-Silicon.zip) · [Intel](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-macOS-Intel.zip) | Unzip and move `Lumen.app` to Applications. |
+| Linux | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Linux-x64.tar.gz) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Linux-arm64.tar.gz) | Extract and run `./Lumen/Lumen`. Requires glibc and X11 or XWayland. |
+| iPhone & iPad | [Source project only](Lumen.iOS) | Requires a Mac, Xcode and Apple signing. [Build instructions in Russian](docs/BUILD.md#iphone). |
 
-[Контрольные суммы SHA-256](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/SHA256SUMS.txt) · [Что проверено в версии 1.3.0](CHANGELOG.md)
+[Verify the SHA-256 checksums](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/SHA256SUMS.txt) · [Release notes](https://github.com/hetagdarchiev/Lumen/releases/tag/v1.3.0)
 
-У Windows-сборки нет издательской подписи Authenticode. У macOS есть локальная подпись исполняемого файла, но нет Developer ID и нотариализации Apple. Система может предупредить о неизвестном издателе или заблокировать запуск. Android APK подписан и распространяется вне магазина.
+The Windows executable has no publisher signature. The macOS app has no Developer ID signature or Apple notarization. Your system may warn you or block launch. Before updating, save a backup and update all linked devices.
 
-**При обновлении** сохраните резервную копию и обновите все свои устройства. На Android установите APK поверх старой версии, чтобы сохранить данные и связь с ПК.
+## Try it with one subscription
 
-## Язык приложения
+1. Open **Subscriptions** (**Subs** on a phone). Compare the monthly and yearly totals, then check which renewal is due next.
+2. When you're ready to use your own data, choose **Settings → Remove examples**. On a phone, find Settings under **More**. Pick a currency in **My profile**.
+3. Add a yearly plan that costs $120. Lumen counts it as $10 per month. Choose **Renew**, **Cancel** or **Decide** and set a reminder. On mobile, enable notifications in **Settings → Reminders**.
+4. Pay or cancel with the provider. After paying, choose **Record renewal** to advance the date and optionally log the expense.
 
-Откройте **Настройки → Оформление → Язык приложения**. На телефоне настройки находятся в разделе **Ещё**. Доступны русский, английский, испанский, китайский (упрощённый) и японский языки. При первом запуске Люмен выбирает поддерживаемый язык системы, в остальных случаях — русский. Выбор сохраняется на каждом устройстве отдельно. Названия ваших записей и валюта при переключении остаются прежними.
-
-## Что можно делать
-
-| Раздел | Возможности |
-| --- | --- |
-| [Операции](Preview/screen1-1250.png) | Записывать расходы и доходы, создавать категории, искать и редактировать операции. |
-| [Подписки](Preview/screen2-1250.png) | Видеть ближайшие списания и общую стоимость в месяц и год. Заранее выбирать, что продлить, отменить или обдумать. |
-| [Семья](Preview/screen7-1250.png) | Выбрать общие подписки, менять сумму и срок с другого телефона, управлять приглашениями. |
-| [Задачи](Preview/screen3-1250.png) | Назначать дату, время и приоритет. Отмечать выполненное и отбирать задачи на сегодня. |
-| [Календарь](Preview/screen4-1250.png) | Выбрать день и вместе посмотреть операции, дела и сроки подписок. |
-| [Аналитика](Preview/screen5-1250.png) | Сравнить доходы и расходы за 7 или 30 дней, 6 или 12 месяцев. Посмотреть доли категорий за месяц. |
-| [Настройки](Preview/screen6-1250.png) | Выбрать светлую или тёмную тему, один из четырёх акцентов, компактные списки, обложку и отображение сумм. |
-
-<details>
-<summary><b>Галерея экранов</b></summary>
-
-| Подписки | Аналитика |
-| --- | --- |
-| ![Стоимость подписок и ближайшие даты](Preview/screen2-1250.png) | ![Сравнение доходов и расходов](Preview/screen5-1250.png) |
-| **Задачи** | **Календарь** |
-| ![Задачи с приоритетами](Preview/screen3-1250.png) | ![Календарь с событиями](Preview/screen4-1250.png) |
-| **Операции** | **Настройки** |
-| ![Журнал доходов и расходов](Preview/screen1-1250.png) | ![Устройства и оформление](Preview/screen6-1250.png) |
-
-</details>
-
-## Первый день с Люменом
-
-1. В разделе **Мой профиль** выберите валюту. Она общая для всех записей. Смена валюты меняет обозначение суммы без пересчёта по курсу.
-2. Нажмите **+** или **Добавить**. Внесите зарплату как доход, затем первую покупку как расход. Общий баланс учитывает все операции, а суммы под ним относятся к выбранному месяцу.
-3. Добавьте подписку, укажите сумму за период и дату окончания. Например, при оплате 1 200 ₽ раз в год Люмен покажет среднюю стоимость 100 ₽ в месяц.
-4. На телефоне откройте **Ещё → Настройки → Напоминания → Включить уведомления**. Для напоминаний при закрытом приложении на ПК экспортируйте файл через **Настройки → В системный календарь** и откройте его в календаре.
-
-Приложение напоминает о решении. Отмену или оплату нужно выполнить в самом сервисе. После оплаты нажмите **Отметить продление**, чтобы передвинуть срок и при желании добавить расход. Двойного учёта будущих платежей в балансе нет.
-
-<a id="family"></a>
-
-## Семейные подписки по Wi-Fi без компьютера
-
-**Организатором может быть телефон.** Выберите один телефон, который будет принимать подключения, и подключите все телефоны к одному Wi-Fi. Люмен передаёт изменения напрямую внутри сети. Интернет и компьютер для такой семьи не требуются. Можно по-прежнему выбрать организатором компьютер.
-
-Например, оставьте Яндекс Музыку личной, а Spotify Family откройте семье. Все приглашённые участники в домашней сети смогут увидеть Spotify и изменить цену или дату продления. Соседи по Wi-Fi без приглашения доступа не получат.
-
-<details>
-<summary>Семейный список и редактирование на двух телефонах</summary>
 <p align="center">
-  <img src="Preview/family-zh.png" width="31%" alt="Общий список с телефона владельца на китайском языке">
-  <img src="Preview/family-en.png" width="31%" alt="Тот же список на английском языке у другого участника">
-  <img src="Preview/edit-en.png" width="31%" alt="Изменение общей подписки Spotify Family">
+  <img src="Preview/en/subscriptions.png" width="30%" alt="Subscription totals, billing periods and renewal decisions">
+  <img src="Preview/en/analytics.png" width="30%" alt="Income and expenses over 12 months with a category breakdown">
+  <img src="Preview/en/calendar.png" width="30%" alt="Calendar with transactions, tasks and subscription dates">
 </p>
-</details>
 
-1. На одном телефоне откройте **[Подписки → Семья → Создать семью](Preview/screen7-390.png)**. Оставьте Люмен открытым на время настройки.
-2. Нажмите **Пригласить участника**, укажите имя и нажмите **Получить код**. Передайте строку с пометкой **F1** только адресату. Для каждого устройства создайте отдельное приглашение. Оно закрепляется за первым подключившимся устройством.
-3. На втором телефоне скопируйте текст из QR-кода с помощью камеры или введите строку вручную. В Люмене откройте **Подписки → Семья**, вставьте всю строку с F1 и нажмите **Подключиться**. Разрешите приложению доступ к локальной сети, если появится запрос.
-4. На устройстве владельца в разделе **Семья → Выбрать подписки** отметьте только нужные записи. Можно также включить **Видна семье** в карточке подписки. По умолчанию доступ закрыт. Примерами делиться нельзя.
-5. Чтобы убрать запись из общего списка, снимите отметку на том же устройстве. Чтобы отключить участника, на устройстве организатора откройте его имя и нажмите **Отозвать доступ**. Если изменился адрес организатора, используйте **Обновить адрес организатора** и актуальную строку из прежнего приглашения этого участника.
+Log income and purchases, compare spending by category, and see bills alongside your [to-do list](Preview/en/tasks.png) in the calendar. Switch languages under **Settings → Appearance → App language**. Each device remembers its own choice.
 
-В общем списке видны имя участника, название сервиса, цена с валютой, период, срок и признак активности. Семья может менять данные подписки, кроме владельца и валюты. Личные операции, задачи, напоминания, заметки и остальные подписки в этот обмен не входят. Чужие подписки не добавляются к вашим расходам. Изменение карточки не проводит оплату и не отменяет услугу у поставщика.
+## Share a plan with family
 
-Организатор, владелец подписки и участник должны быть в одной сети. На Android каждый из них может включить фоновый обмен. На других устройствах оставляйте Люмен открытым. Гостевой Wi-Fi с изоляцией клиентов не подойдёт. Чужие записи хранятся в памяти до отключения. Выбор общих подписок действует только на устройстве, с которого вы ими поделились. Выберите для каждой подписки одно такое устройство.
+For example, share **Spotify Family** so another member can update its price or renewal date. Leave your individual music plan private. Your transactions, notes, tasks and reminders stay out of the family list. Another member’s plan never counts towards your spending.
 
-**Если семью уже создавали на компьютере**, обновление сохранит её с прежним организатором. Для перехода на телефон дождитесь сохранения правок у владельцев, затем на телефонах выберите **Семья → Выйти из семьи**. На одном телефоне создайте новую семью, пригласите остальные устройства и заново отметьте общие подписки. Личные записи сохранятся. Подписками с ПК можно делиться с собственного телефона после личной синхронизации с этим ПК. Старые приглашения относятся только к прежней семье.
+1. Connect both phones to the same Wi-Fi. On one phone, open **Subs → Family → Create a family**. No computer is needed.
+2. Select **Invite a member**, enter a name and tap **Get code**. Send the **F1** invitation privately to one person. Create a separate invitation for each device.
+3. On the other phone, paste the full invitation under **Subs → Family** and tap **Connect**. On the owner's device, use **Choose subscriptions** to select what to share. Sample entries can't be shared.
 
-> **Не передавайте семье код личной синхронизации.** Он открывает весь журнал. Для семьи используйте только приглашения F1.
+[See the family list](Preview/family-en.png) · [Edit a shared renewal](Preview/edit-en.png)
 
-<a id="background"></a>
+The organizer, owner and editor need to be reachable on the same local network. On Android, select **Enable** in the Family screen and allow notifications to keep sharing with the screen locked. Reopen Lumen after a reboot or force stop. Battery restrictions can interrupt the connection. On other platforms, keep the app open.
 
-### Фоновый обмен на Android
+> **Use only F1 invitations for family members.** The personal sync code gives access to your entire ledger.
 
-1. На телефоне организатора откройте **Подписки → Семья** и нажмите **Включить** в [карточке фонового обмена](Preview/family-bg-ru-390.png).
-2. Разрешите уведомления. Отдельное уведомление «Обмен подписками по Wi-Fi» показывает, что служба запущена. В нём нет сумм, названий подписок, имён участников или кодов.
-3. Сверните Люмен, заблокируйте экран или смахните приложение из недавних. Теперь другой участник в той же сети может менять общие подписки. Если владелец подписки — третий человек, на его Android также включите фоновый обмен или оставьте приложение открытым.
-4. Чтобы остановить службу, нажмите **Остановить** в уведомлении или в разделе **Семья**. С открытым приложением семейный обмен продолжится. При выходе из семьи выбор сбрасывается.
+## Sync your own phone and computer
 
-Режим выключен по умолчанию. Выбор сохраняется на этом устройстве для текущей семьи. Он может увеличить расход заряда. Личная синхронизация с ПК и напоминания настраиваются отдельно. Если не дать разрешение на уведомления, фоновый режим не запустится.
+On your computer, open **Settings → Sync → Create code on this PC**. Copy the full code to **More → Sync** on your phone and tap **Connect**. Try adding a task. With both apps open on the same home network, it should appear on the other device within seconds.
 
-**Когда открыть приложение снова.** После перезагрузки телефона или [принудительной остановки](https://developer.android.com/develop/background-work/services/fgs/handle-user-stopping) откройте Люмен. [Глубокое энергосбережение Android](https://developer.android.com/training/monitoring-device-state/doze-standby) может временно ограничить сеть. Если связь прервалась, проверьте Wi-Fi, откройте приложение и дождитесь восстановления связи. После смены адреса организатора используйте обновлённую строку F1.
+You can keep working offline. Changes merge when both apps reconnect on the local network. Sync also propagates deletions. Transfers use TLS. Lumen stores local data and JSON backups without app-level encryption. Keep a separate backup via **Settings → Save backup**.
 
-**iPhone и iPad.** При сворачивании приложение просит у iOS немного времени, чтобы завершить уже начатую семейную правку. [Ограничения iOS](https://developer.apple.com/forums/thread/685525) не позволяют поддерживать постоянный приём новых подключений у закрытого приложения. Для работы без открытого экрана организатора создайте семью на Android и включите фоновый обмен. Подписками с iPhone делитесь при открытом приложении.
+## Feedback
 
-<a id="sync"></a>
+If Lumen helped you catch a renewal, consider giving the project a **★ Star** at the top of this page.
 
-## Личная синхронизация по домашней сети
+[Report a bug](https://github.com/hetagdarchiev/Lumen/issues/new?template=bug.yml) · [Suggest a feature](https://github.com/hetagdarchiev/Lumen/issues/new?template=feature.yml)
 
-Телефон и компьютер обмениваются записями напрямую. Подключите телефон к домашнему Wi-Fi. Компьютер может быть подключён к тому же роутеру по кабелю.
+Write in any language. Issues are public, so use made-up examples and keep backups, pairing codes and QR codes private.
 
-1. На ПК откройте **Настройки → Синхронизация → Создать код на этом ПК**.
-2. Камерой телефона скопируйте текст из QR-кода или перепишите строку с адресом, портом и кодом целиком.
-3. В Люмене на телефоне выберите **Ещё → Синхронизация**, вставьте строку и нажмите **Подключиться**.
-4. Добавьте задачу на телефоне. Когда оба приложения открыты, она обычно появляется на ПК через несколько секунд.
+## Run from source
 
-**Вне дома** можно продолжать вести записи офлайн. Откройте оба приложения в одной сети, и изменения объединятся. Обмена через интернет в этой версии нет. Если адрес ПК изменился, отключите старую связь на телефоне и введите актуальный код с компьютера.
-
-Если одну и ту же запись изменили на двух устройствах, сохраняется более поздняя правка по их часам. Удаление имеет приоритет. Профиль и оформление тоже синхронизируются, а язык, напоминания и семейный доступ настраиваются отдельно на каждом устройстве.
-
-## Приватность и резервные копии
-
-- Передача между устройствами защищена TLS. Строка сопряжения открывает доступ к записям. Не публикуйте её и скриншоты с QR-кодом.
-- Локальное хранилище и копии JSON не зашифрованы самим приложением. «Скрыть суммы» меняет только вид экрана.
-- Для переноса данных выберите **Настройки → Сохранить копию**, затем **Загрузить копию** на другом устройстве. Импорт объединяет записи. Поддерживаются копии из прежней браузерной версии.
-- Синхронизация передаёт и удаления. Храните отдельную резервную копию перед переустановкой или объединением устройств.
-
-## Для разработчиков
-
-Общий код на C# и Avalonia 11.3.8 находится в [Lumen](Lumen). Запуск настольной версии из исходников с .NET SDK 9.0.203, закреплённым в [global.json](global.json)
+The mobile and desktop apps share a C# and Avalonia codebase. Install .NET SDK 9.0.203 as specified in [global.json](global.json), then run the desktop app.
 
 ```sh
 git clone https://github.com/hetagdarchiev/Lumen.git
@@ -154,6 +87,4 @@ cd Lumen
 dotnet run --project Lumen.Desktop -c Release
 ```
 
-[Сборка и тестирование](docs/BUILD.md) · [Модель данных](Lumen/Model) · [Протокол обмена](Lumen/Sync) · [Лицензии зависимостей](THIRD-PARTY-NOTICES.txt)
-
-Если нашли ошибку, [создайте задачу](https://github.com/hetagdarchiev/Lumen/issues/new). Укажите версию приложения, систему, шаги для воспроизведения и ожидаемый результат. Используйте вымышленные примеры. Не прикладывайте личный журнал, резервные копии и настройки связи.
+[Build and test guide (RU)](docs/BUILD.md) · [CI checks](https://github.com/hetagdarchiev/Lumen/actions/workflows/checks.yml) · [Sync code](Lumen/Sync) · [Translations](Lumen/Localization) · [Third-party notices](THIRD-PARTY-NOTICES.txt)

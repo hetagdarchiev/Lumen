@@ -1,0 +1,26 @@
+name: Suggest a feature
+description: Share an idea for a new feature or an improvement to Lumen.
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Reply in any language.** Issues are public. Keep financial data, backups, QR codes and pairing codes private.
+
+        **Пишите на любом языке.** Обращения видны всем. Не публикуйте финансовые данные, резервные копии, QR-коды и коды подключения.
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would you like to do?
+      description: Tell us when this would help you.
+      placeholder: I want to see which subscriptions renew before my next payday.
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: If you have an idea, describe what you would see or tap.
+      placeholder: A date filter in Subscriptions could show renewals up to a day I choose.

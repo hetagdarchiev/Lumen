@@ -1,0 +1,35 @@
+name: Report a bug
+description: Tell us what went wrong in Lumen.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Reply in any language.** Issues are public. Keep financial data, backups, QR codes and pairing codes private.
+
+        **Пишите на любом языке.** Обращения видны всем. Не публикуйте финансовые данные, резервные копии, QR-коды и коды подключения.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+      description: What happened, and what did you expect instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: If you remember, list the steps that led to the problem.
+      placeholder: |
+        1. Open Subscriptions.
+        2. Add a yearly subscription.
+        3. Switch to Calendar.
+
+  - type: input
+    id: environment
+    attributes:
+      label: Devices and versions
+      description: Include the operating system and Lumen version if known. For sync issues, mention both devices.
+      placeholder: Android 15 and Windows 11, both running Lumen 1.3.0
