@@ -308,7 +308,11 @@ public sealed partial class LumenView
     {
         var board=family.Board;
         if(board==null)return;
-        if(!board.CanEdit){Alert(Tr("У вас доступ только для просмотра."));return;}
+        if(!board.CanEdit)
+        {
+            Alert(board.Home==null ? Tr("Подключаемся…") : Tr("У вас доступ только для просмотра."));
+            return;
+        }
         var sub=original.Value.Copy();
         var name=Input(sub.Name);
         var amount=Input(sub.Amount.ToString("0.##",Locale),"",18);

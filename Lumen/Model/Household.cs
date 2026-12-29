@@ -73,7 +73,21 @@ public sealed partial class FamilyBoard
 
     public Household? Home { get { lock(gate)return home?.Detached(); } }
     public string Seat { get { lock(gate)return seat; } }
-    public bool CanEdit { get { lock(gate)return host||home==null||Allowed(seat); } }
+    public bool CanEdit
+    {
+        get
+        {
+            lock(gate)
+            {
+                if(host)return true;
+                if(!links.TryGetValue(Host,out var organizer)||!organizer.Connected)return false;
+                if(home!=null)return Allowed(seat);
+                // A 2.x catalogue can precede the authenticated role by one
+                // exchange. Only a connected 1.x organiser has no role frame.
+                return organizer.Remote.Length!=0 && !SupportsHome(organizer.Remote);
+            }
+        }
+    }
     public bool AwaitingConfirmation { get {lock(gate)return outgoing!=null;} }
     bool Allowed(string actor)=>actor==Host||home?.People.Any(p=>p.Id==actor&&p.Edit)==true;
     static bool PersonId(string id)=>id==Host||IsToken(id);

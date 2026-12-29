@@ -32,12 +32,35 @@ internal static class HouseholdTests
             home.Peer(id,name,false);member.Peer(host,"",false);
             Round(id,member);
             home.Peer(id,name,true);member.Peer(host,"",true);
+            // The first (v1-compatible) catalogue can arrive before the first
+            // v2 permission frame. It must not enable an editor for a new seat.
+            if(id==a)
+            {
+                check(member.Home==null && member.Others.Count==1 && !member.CanEdit,
+                    "subscription editor waits for the household role");
+                var offer=member.Others.Single();
+                var change=offer.Value.Copy();change.Amount=99;
+                reject(()=>member.Edit(offer,change),"no edit queued while the first permission is still pending");
+            }
             Round(id,member);
         }
         void Flush()
         {
             for(int i=0;i<3;i++){Round(a,alice);Round(b,bob);}
         }
+        var legacyFolder=folder();
+        var legacyGuest=new FamilyBoard(new Ledger(legacyFolder),legacyFolder,false);
+        var oldSeat=Guid.NewGuid().ToString("N");
+        home.Peer(oldSeat,"Legacy",false);
+        legacyGuest.Peer(host,"",false);
+        var legacyCatalog=JsonNode.Parse(home.Send(oldSeat))!;
+        legacyCatalog["session"]=Guid.NewGuid().ToString("N");
+        legacyGuest.Receive(host,legacyCatalog.ToJsonString());
+        check(!legacyGuest.CanEdit,"a pending legacy connection has no edit access");
+        legacyGuest.Peer(host,"",true);
+        check(legacyGuest.CanEdit&&legacyGuest.Home==null,"confirmed 1.x organizers still support shared subscription edits");
+        legacyGuest.Peer(host,"",false);
+        check(!legacyGuest.CanEdit,"ending a legacy session drops its edit grant");
         Join(a,"Amy",alice);Join(b,"Ben",bob);Flush();
         check(home.Home!.People.Length==3&&alice.Seat==a&&bob.Seat==b,"confirmed seats, not pending invitations, share a household");
         var shares=Household.Split(shared.Amount,[a,b,host]);
@@ -127,6 +150,7 @@ internal static class HouseholdTests
         check(alice.Others.Count==0&&bob.Home!.Payments.Length==0,"revoking a subscription removes its payment details");
         home.Peer(a,"Amy",false);alice.Peer(host,"",false);
         check(alice.Home==null&&alice.Seat=="","guest discards household after disconnect");
+        check(!alice.CanEdit,"disconnect revokes cached edit permission");
         home.RemovePerson(a);
         check(home.Home!.People.Length==2,"revoked seats no longer count toward split pricing");
         reject(()=>home.Receive(a,request),"revoked seat cannot replay a command");
