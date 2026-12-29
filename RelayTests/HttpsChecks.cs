@@ -62,6 +62,10 @@ internal static class HttpsChecks
             await wait(()=>invitation.Link.Bound && invitation.Link.Connected &&
                 guest.Board?.Others.SingleOrDefault()?.Value.Name==shared.Name,
                 "WSS carries just the shared subscription over the inner TLS session");
+            // The first catalogue is compatible with older clients. The organizer sends
+            // the member's role and household in the next authenticated exchange.
+            await wait(()=>guest.Board!.Home?.People.Length==2 && guest.Board.CanEdit,
+                "household and granted role delivered before the first shared shopping command");
             guest.Board!.AddShopping("Oranges");
             await wait(()=>organizer.Board!.Home?.Lines.Any(x=>x.Name=="Oranges")==true &&
                 !guest.Board!.AwaitingConfirmation,"a shopping edit is acknowledged over WSS");
