@@ -9,7 +9,7 @@
 - The signed four-architecture APK on an Android 15 emulator matched the local release file by SHA-256. A fresh journal had no starter entries. The emulator camera was fed a test pairing image. The phone requested camera access, showed the destination and waited for confirmation. A task came from the Windows test host, its completed state went back, and a second task arrived on Android. The host ran the Lumen sync library on loopback through the emulator gateway. Physical Wi-Fi routers, phone optics and camera autofocus were outside this test.
 - For an in-place update from 2.0.1, the tester added one task and marked one sample task complete. Both remained after upgrading. The seven untouched tasks and sample balance disappeared. [Model tests](../ModelTests/LegacyExamplesTests.cs) also cover backups and merges.
 - All six desktop packages contained the same Lumen library. Windows Defender reported no threats in the folder containing the seven release binaries. This is a point-in-time scan on Windows. The Windows builds have no Authenticode signature. The APK passed v1/v2/v3 signature checks with the previous certificate, four ABI checks, 64-bit 16 KB library alignment checks and five OCR model hash checks. The local [SHA256SUMS.txt](https://github.com/hetagdarchiev/Lumen/releases/download/v2.1.0/SHA256SUMS.txt) digest was `964598411b536489bfb4fdf5386c3d16f6a51ecc1bcb142775e57d07fd89e730`.
-- The iPhone camera still needs a physical-device test with an Apple-signed build.
+- All ten assets on GitHub matched the local files by SHA-256. An anonymous download of the checksum manifest matched the local manifest.
 
 <p>
   <img src="../Preview/verification/empty-210.png" width="30%" alt="Fresh Android journal with no transactions">
@@ -17,9 +17,21 @@
   <img src="../Preview/verification/tasks-210.png" width="30%" alt="Task created on Windows and another completed on Android">
 </p>
 
+### Desktop downloads and iPhone
+
+The [eight download checks](https://github.com/hetagdarchiev/Lumen/actions/runs/52620948666) passed. The Windows and Linux builds on x64 and ARM64, along with both macOS packages, opened twice on clean profiles. Vision confirmed dashboard labels on both launches on [Intel](https://github.com/hetagdarchiev/Lumen/actions/runs/52620948666/job/162835038054) and [Apple Silicon](https://github.com/hetagdarchiev/Lumen/actions/runs/52620948666/job/162835038495). The upgrade tests on [Windows](https://github.com/hetagdarchiev/Lumen/actions/runs/52620948666/job/162835038577) and [Linux](https://github.com/hetagdarchiev/Lumen/actions/runs/52620948666/job/162835038509) opened a 1.3.0 journal with three inserted records. On both launches of 2.1.0 the three records remained visible and the original examples were gone.
+
+The [unsigned iPhone build](https://github.com/hetagdarchiev/Lumen/actions/runs/52618873711/job/162827949774) succeeded with one linker warning, IL2104 in `Avalonia.DesignerSupport`. The iPhone camera still needs a physical-device test with an Apple-signed build.
+
+The [iPhone simulator](https://github.com/hetagdarchiev/Lumen/actions/runs/52618873711/job/162827949263) displayed the dashboard, opened the task editor from a widget link while the app was running, then opened the expense editor after the app had been terminated. The test read two expected labels on each screen.
+
 ### Проверки версии 2.1.0
 
 Прошли 562 автоматические проверки. На эмуляторе Android 15 камера считала тестовый QR с адресом модуля синхронизации, запущенного на Windows. После подтверждения задачи синхронизировались в обе стороны. При обновлении с 2.0.1 сохранились созданная задача и изменённый пример. Для проверки камеры iPhone нужен физический телефон с подписанной сборкой.
+
+Все десять файлов на GitHub совпали с локальными по SHA-256. Все шесть сборок для ПК открылись дважды. При обновлении с 1.3.0 на Windows и Linux сохранились три добавленные вручную записи. [Результаты восьми проверок](https://github.com/hetagdarchiev/Lumen/actions/runs/52620948666).
+
+В [симуляторе iPhone](https://github.com/hetagdarchiev/Lumen/actions/runs/52618873711/job/162827949263) открылись обзор, форма задачи по ссылке из виджета и форма расхода после завершения приложения. Сборка для физического iPhone прошла без ошибок с одним предупреждением IL2104 в библиотеке Avalonia.
 
 ---
 
