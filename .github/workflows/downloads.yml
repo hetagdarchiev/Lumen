@@ -1,0 +1,87 @@
+name: Lumen desktop downloads
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Numeric release ID in this repository
+        type: string
+        required: true
+      manifest_sha256:
+        description: SHA-256 of the local SHA256SUMS.txt before uploading
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  run-download:
+    if: github.ref == 'refs/heads/main'
+    name: ${{ matrix.package }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            package: Linux-x64.tar.gz
+          - os: ubuntu-24.04-arm
+            package: Linux-arm64.tar.gz
+          - os: windows-latest
+            package: Windows-x64.exe
+          - os: windows-11-arm
+            package: Windows-arm64.exe
+          - os: macos-26-intel
+            package: macOS-Intel.zip
+          - os: macos-15
+            package: macOS-Apple-Silicon.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Fetch and verify the exact package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          EXPECTED_HASH: ${{ inputs.manifest_sha256 }}
+          PLATFORM: ${{ matrix.package }}
+        run: node .github/scripts/download.mjs
+      - name: Windows launch and reopen
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $profileDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) Lumen
+          if (Test-Path $profileDir) { throw 'Expected an empty runner profile' }
+          foreach ($n in 1,2) {
+            $app = Start-Process -FilePath ./Lumen.exe -PassThru -WindowStyle Hidden
+            try {
+              $limit = [DateTime]::UtcNow.AddSeconds(50)
+              do {
+                Start-Sleep -Milliseconds 500
+                $app.Refresh()
+                if ($app.HasExited) { throw 'Unexpected app exit' }
+                if ((Test-Path "$profileDir/ledger.json") -and $app.MainWindowHandle -ne 0) { break }
+              } while ([DateTime]::UtcNow -lt $limit)
+              if (!$app.MainWindowHandle) { throw 'No application window' }
+              $file = [IO.File]::ReadAllBytes("$profileDir/ledger.json")
+              if ([Text.Encoding]::ASCII.GetString($file,0,4) -cne 'LUM2') { throw 'Invalid journal format' }
+              if (Test-Path "$profileDir/startup.log") { throw 'Unexpected startup log' }
+              if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode) { throw 'Close failed' }
+              Write-Host "OK launch $n, native window, encrypted sample journal and clean close"
+            } finally { if (!$app.HasExited) { $app.Kill() } }
+          }
+      - name: Linux launch and reopen on X11
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils libice6 libsm6 libfontconfig1
+          tar -xzf Lumen.tar.gz
+          xvfb-run -a bash .github/scripts/launch.sh
+      - name: macOS launch and reopen
+        if: runner.os == 'macOS'
+        run: |
+          ditto -x -k Lumen.zip .
+          plutil -lint Lumen.app/Contents/Info.plist
+          bash .github/scripts/launch.sh

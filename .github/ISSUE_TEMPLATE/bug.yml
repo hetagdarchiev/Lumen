@@ -5,9 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Reply in any language.** Issues are public. Keep financial data, backups, QR codes and pairing codes private.
+        **Reply in any language.** Issues are public. Keep financial data, photos, backups, QR codes, pairing codes and server credentials private.
 
-        **Пишите на любом языке.** Обращения видны всем. Не публикуйте финансовые данные, резервные копии, QR-коды и коды подключения.
+        **Пишите на любом языке.** Обращения видны всем. Не публикуйте финансовые данные, снимки чеков, резервные копии, QR-коды, коды подключения и ключи сервера.
 
   - type: textarea
     id: problem
@@ -32,4 +32,16 @@ body:
     attributes:
       label: Devices and versions
       description: Include the operating system and Lumen version if known. For sync issues, mention both devices.
-      placeholder: Android 15 and Windows 11, both running Lumen 1.3.0
+      placeholder: Android 15 and Windows 11, both running Lumen 2.0.0
+
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection mode (for sync issues)
+      description: Choose the mode only. Do not include an address or invitation.
+      options:
+        - Personal devices on the same local network
+        - Family over Wi-Fi (F1)
+        - Personal devices using a self-hosted relay (L2)
+        - Family using a self-hosted relay (F2)
+        - Unsure
