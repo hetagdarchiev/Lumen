@@ -10,6 +10,12 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Interactivity;
 AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).WithLumenFonts().SetupWithoutStarting();
 CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("ru-RU");
+// Both mobile and desktop builds use the PNG renderer from the shared project.
+using(var png = new MemoryStream(App.QrCode("F1 192.168.1.11:40001 "+string.Join("-",Enumerable.Repeat("TEST",7)))))
+using(var bitmap = new Avalonia.Media.Imaging.Bitmap(png)){
+   if(bitmap.PixelSize.Width!=bitmap.PixelSize.Height || bitmap.PixelSize.Width<200)
+      throw new Exception("Invalid family invitation QR");
+}
 var path=Path.Combine(Path.GetTempPath(),"native-test-"+Guid.NewGuid().ToString("N"));
 var outdir=Environment.GetEnvironmentVariable("LUMEN_PREVIEWS")??Path.Combine(path,"screens");Directory.CreateDirectory(outdir);
 foreach(var w in new[]{1250,390,840,340}){
@@ -86,7 +92,14 @@ foreach(var w in new[]{1250,390,840,340}){
      }
      Run("Go",7);
      var hub=(FamilyHub)typeof(LumenView).GetField("family",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(ui)!;
-     hub.Create();Draw(lang+"-organiser");
+     Dispatcher.UIThread.RunJobs();win.UpdateLayout();
+     var create=ui.GetVisualDescendants().OfType<Button>().Single(b=>b.IsEffectivelyVisible &&
+         b.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text==L10n.Tr("Создать семью")));
+     create.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+     Draw(lang+"-organiser");
+     if(!hub.Host || !hub.Active || hub.Members.Count!=0 || !ui.GetVisualDescendants().OfType<Button>().Any(
+         b=>b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text==L10n.Tr("Пригласить участника"))))
+         throw new Exception("Family setup "+lang+" "+w);
      var subscription=db.Entries.Single(e=>e.Name=="Подписка для теста");
      if(hub.Board!.IsShared(subscription.Id))throw new Exception("Opt in must be explicit");
      Run("SelectShares"); Draw(lang+"-select");

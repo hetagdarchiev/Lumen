@@ -7,10 +7,29 @@ public sealed partial class LumenView
     FamilyHub.Member? openInvitation;
     FamilyItem? editingShared;
     string displayedCode="";
-    bool phone => OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
     string FamilySummary() => !family.Active ? Tr("Открыть доступ к выбранным подпискам") :
         family.Host ? Fmt("На связи · {0}",family.Members.Count(x=>x.Link.Connected)) :
         family.Members.FirstOrDefault()?.Link.Connected==true ? Tr("Семья на связи") : Tr("Ожидание подключения к семье");
+
+    // Both channels use LanSync. Only personal sync requires the host to be a computer.
+    static string FamilyStatus(string message)
+    {
+        const string retry=" Повторная попытка…";
+        bool again=message.EndsWith(retry,StringComparison.Ordinal);
+        string status=again ? message[..^retry.Length] : message;
+        var text=status switch
+        {
+            "Проверьте адрес и код с компьютера." => Tr("Проверьте адрес и код в приглашении организатора."),
+            "Подключение к компьютеру…" => Tr("Подключение к организатору…"),
+            "Подключено к компьютеру" => Tr("Семья на связи"),
+            "Компьютер недоступен. Проверьте Wi-Fi и код." => Tr("Нет связи с организатором. Проверьте Wi-Fi и откройте Люмен на обоих устройствах."),
+            "Не удалось подтвердить сопряжение. Проверьте код." => Tr("Проверьте код F1 или попросите организатора создать новое приглашение."),
+            "Нет локальной сети." or "Проверьте подключение к домашней сети." or "Включите приём подключений на компьютере."
+                => Tr("Проверьте подключение к сети и разрешите Люмену доступ к локальной сети."),
+            _ => LocalStatus(status)
+        };
+        return again ? text+Tr(retry) : text;
+    }
 
     void FamilyChanged() => Dispatcher.UIThread.Post(()=>{
         if(closed)return;
@@ -37,9 +56,9 @@ public sealed partial class LumenView
         {
             var intro=Col(12,Heading(Tr("Семейные подписки")),
                 T(Tr("Семья видит и меняет только те подписки, которыми вы поделились. Остальные записи остаются личными."),15,ink,450,true),
-                T(Tr("Откройте Люмен на компьютере организатора и на телефонах в одной домашней сети. Для каждого участника нужен отдельный код."),14,muted,450,true));
-            if(!phone)intro.Children.Add(Primary(Tr("Создать семью"),()=>{family.Create();Refresh(true);},"Plus"));
+                T(Tr("Создайте семью на одном телефоне или ПК. Остальные участники входят по коду F1. Для связи без ПК включите Wi-Fi на телефонах и выберите одну сеть."),14,muted,450,true));
             if(family.Busy)intro.Children.Add(T(Tr("Подключаемся…"),15,accent));
+            else intro.Children.Add(Primary(Tr("Создать семью"),()=>{family.Create();Refresh(true);},"Plus"));
             main.Children.Add(Card(intro));
             if(!family.Busy)main.Children.Add(Card(JoinForm(false)));
             return main;
@@ -64,15 +83,16 @@ public sealed partial class LumenView
 
         var participants=Col(11,Heading(family.Host?Tr("Участники"):Tr("Подключение")),T(FamilySummary(),14,accent,570,true));
         if(family.Host){
+            participants.Children.Add(T(Tr("Оставьте Люмен открытым на этом устройстве. Для каждого участника создайте отдельный код."),14,muted,450,true));
             foreach(var m in family.Members){
-                string status=m.Link.Connected?Tr("На связи"):m.Link.Bound?Tr("Не в сети"):m.Link.Code==""?LocalStatus(m.Link.Status):Tr("Ожидает приглашения");
+                string status=m.Link.Connected?Tr("На связи"):m.Link.Bound?Tr("Не в сети"):m.Link.Code==""?FamilyStatus(m.Link.Status):Tr("Ожидает приглашения");
                 participants.Children.Add(MenuItem("UserRound",m.Name,status,()=>Invitation(m)));
             }
             participants.Children.Add(Primary(Tr("Пригласить участника"),Invite,"Plus"));
         }else if(family.Members.FirstOrDefault() is {} link){
             if(!link.Link.Connected){
-                participants.Children.Add(T(LocalStatus(link.Link.Status),13,muted,450,true));
-                participants.Children.Add(Soft(Tr("Обновить адрес ПК"),()=>Modal(Tr("Подключение"),JoinForm(true))));
+                participants.Children.Add(T(FamilyStatus(link.Link.Status),13,muted,450,true));
+                participants.Children.Add(Soft(Tr("Обновить адрес организатора"),()=>Modal(Tr("Подключение"),JoinForm(true))));
             }
         }
         participants.Children.Add(T(Tr("В одной сети доступ есть только у приглашённых устройств. Не передавайте код личной синхронизации членам семьи."),13,muted,450,true));
@@ -81,7 +101,8 @@ public sealed partial class LumenView
         var sharedCard=Card(shared);
         var peopleCard=Card(participants);
         peopleCard.VerticalAlignment=sharedCard.VerticalAlignment=V.Top;
-        main.Children.Add(mobile?Col(14,sharedCard,peopleCard):Across("1.2*,18,*",sharedCard,Gap(),peopleCard));
+        bool setup=family.Host?family.Members.Count==0:!family.Members.Any(m=>m.Link.Connected);
+        main.Children.Add(mobile?(setup?Col(14,peopleCard,sharedCard):Col(14,sharedCard,peopleCard)):Across("1.2*,18,*",sharedCard,Gap(),peopleCard));
         return main;
     }
 
@@ -100,10 +121,11 @@ public sealed partial class LumenView
                 await family.JoinAsync("F1 "+code[3..]);
                 if(closed)return;
                 HideModal();Refresh(true);Alert(Tr("Семья на связи"));
-            }catch(Exception e){if(!closed){Alert(Tr(e.Message),5200);Refresh();}}
+            }catch(Exception e){if(!closed){Alert(FamilyStatus(e.Message),5200);Refresh();}}
         }
         return Col(10,Field(update?Tr("Новый адрес с прежним кодом"):Tr("Код приглашения от организатора"),input),
-            T(Tr("Скопируйте текст из QR-кода или введите всю строку, начиная с F1."),13,muted,450,true),
+            T(update ? Tr("Попросите организатора открыть ваше приглашение. Вставьте обновлённую строку F1 целиком.") :
+                Tr("Скопируйте текст из QR-кода или введите всю строку, начиная с F1."),13,muted,450,true),
             Primary(Tr("Подключиться"),Join,"Wifi"));
     }
 
@@ -119,7 +141,7 @@ public sealed partial class LumenView
             try{
                 var seat=await family.InviteAsync(value);
                 if(!closed&&shade.IsVisible)Invitation(seat);
-            }catch(Exception ex){if(!closed)Alert(Tr(ex.Message),5000);}
+            }catch(Exception ex){if(!closed)Alert(FamilyStatus(ex.Message),5000);}
         }
         Modal(Tr("Пригласить участника"),Col(14,hint,name,Primary(Tr("Получить код"),Add,"Plus")));
     }
@@ -130,7 +152,7 @@ public sealed partial class LumenView
         var code=link.Code;
         var panel=Col(12,T(member.Name,18,ink,620,true),T(link.Bound?
             Tr("Приглашение уже использовано. Этой строкой можно обновить адрес только на привязанном устройстве."):
-            Tr("Передайте код только этому участнику. На его телефоне откройте «Подписки» → «Семья»."),14,muted,450,true));
+            Tr("Передайте код только этому участнику. На своём устройстве он должен открыть «Подписки» → «Семья» и ввести код F1."),14,muted,450,true));
         if(code.Length>0){
             if(App.QrCode!=null){
                 using var buffer=new MemoryStream(App.QrCode(code));
@@ -145,7 +167,7 @@ public sealed partial class LumenView
                 }catch{Alert(Tr("Выделите код и скопируйте вручную"));}
             }
             panel.Children.Add(Soft(Tr("Скопировать код"),Copy));
-        }else panel.Children.Add(T(LocalStatus(link.Status),14,muted,420,true));
+        }else panel.Children.Add(T(FamilyStatus(link.Status),14,muted,420,true));
         panel.Children.Add(Link(Tr("Отозвать доступ"),()=>Ask(Tr("Отозвать доступ?"),
             Fmt("Участник «{0}» потеряет доступ к семье. Старый код перестанет работать.",member.Name),
             Tr("Отключить"),()=>family.Revoke(member))));

@@ -82,10 +82,13 @@ public sealed partial class LanSync : IDisposable
     }
 
     static bool IsPhone => OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+    public static Func<IPAddress?>? AndroidWifiAddress { get; set; }
+    public static Func<string?>? AppleWifiInterface { get; set; }
+    internal static bool HostAllowed(bool phone, bool familyChannel) => !phone || familyChannel;
 
     public Task StartHostAsync()
     {
-        if (IsPhone) throw new InvalidOperationException("Включите приём подключений на компьютере.");
+        if (!HostAllowed(IsPhone, family)) throw new InvalidOperationException("Включите приём подключений на компьютере.");
         var settings = new LanSettings("", 0, RandomNumberGenerator.GetString(Alphabet, SecretLength), null, null, family);
         return Begin(settings, true, false);
     }
@@ -155,7 +158,7 @@ public sealed partial class LanSync : IDisposable
         var s = JsonSerializer.Deserialize(File.ReadAllBytes(file), LanJson.Default.LanSettings);
         if (s == null || s.Family != family || !ValidSecret(s.Secret) || s.Port is < 1024 or > 65535 ||
             !IPAddress.TryParse(s.Host, out var address) || !Allowed(address) ||
-            (s.Certificate == null ? s.Pin?.Length != 32 : IsPhone || s.Certificate.Length == 0 || s.Pin != null) ||
+            (s.Certificate == null ? s.Pin?.Length != 32 : !HostAllowed(IsPhone, family) || s.Certificate.Length == 0 || s.Pin != null) ||
             (family ? (s.Certificate == null ? s.DeviceKey is not { Length: > 0 and <= 512 }
                 : s.DeviceKey != null && s.DeviceKey.Length != 32) : s.DeviceKey != null))
             throw new InvalidDataException();
@@ -371,14 +374,27 @@ public sealed partial class LanSync : IDisposable
         finally { session.Stop.Dispose(); }
     }
 
-    bool Allowed(IPAddress ip)
+    bool Allowed(IPAddress ip) => loopback
+        ? ip.AddressFamily == AddressFamily.InterNetwork && IPAddress.IsLoopback(ip)
+        : IsLocalAddress(ip);
+
+    static bool IsLocalAddress(IPAddress ip)
     {
-        if (loopback) return ip.AddressFamily == AddressFamily.InterNetwork && IPAddress.IsLoopback(ip);
         if (ip.AddressFamily != AddressFamily.InterNetwork) return false;
         var b = ip.GetAddressBytes();
         return b[0] == 10 || b[0] == 172 && b[1] is >= 16 and <= 31 ||
                b[0] == 192 && b[1] == 168 || b[0] == 169 && b[1] == 254;
     }
+
+    internal static IPAddress RequireWifi(IPAddress? selected) =>
+        selected != null && IsLocalAddress(selected) ? selected : throw new IOException("Нет локальной сети.");
+
+    // A mobile data interface can have a private IPv4 address too. Apple
+    // identifies the actual Wi-Fi adapter through Network.framework, and its
+    // BSD name may differ between devices. Do not fall back to another adapter.
+    internal static bool MatchesWifi(string? wifiName, string adapter, OperationalStatus status) =>
+        !string.IsNullOrEmpty(wifiName) && wifiName == adapter &&
+        status is OperationalStatus.Up or OperationalStatus.Unknown;
 
     static bool HasGateway(IPInterfaceProperties properties)
     {
@@ -409,6 +425,17 @@ public sealed partial class LanSync : IDisposable
             var local = loopbackAddress == null ? IPAddress.Loopback : loopbackAddress();
             return local != null && Allowed(local) ? local : throw new IOException("Нет локальной сети.");
         }
+        if (OperatingSystem.IsAndroid()) return RequireWifi(AndroidWifiAddress?.Invoke());
+        if (OperatingSystem.IsIOS())
+        {
+            string? wifiName = AppleWifiInterface?.Invoke();
+            var addresses = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => MatchesWifi(wifiName, n.Name, n.OperationalStatus))
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+                .Where(a => IsLocalAddress(a.Address))
+                .Select(a => (a.Address, false, true));
+            return SelectHostAddress(addresses, preferred);
+        }
         var candidates = NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == OperationalStatus.Up &&
                         n.NetworkInterfaceType is NetworkInterfaceType.Ethernet or NetworkInterfaceType.Wireless80211)
@@ -437,12 +464,20 @@ public sealed partial class LanSync : IDisposable
         Changed?.Invoke();
     }
 
+    internal static X509KeyStorageFlags KeyStorage(bool android, bool ios) =>
+        android ? X509KeyStorageFlags.EphemeralKeySet | X509KeyStorageFlags.Exportable :
+        ios ? X509KeyStorageFlags.EphemeralKeySet : X509KeyStorageFlags.DefaultKeySet;
+
     async Task HostAsync(Session session, CancellationToken ct)
     {
         var s = session.Settings;
         var address = HostAddress(s.Host);
         var pfx = s.Certificate ?? NewCertificate(s.Secret);
-        using var cert = X509CertificateLoader.LoadPkcs12(pfx, s.Secret);
+        // Android's SslStream exports its temporary ECDSA key into the platform
+        // TLS provider. iOS supports ephemeral keys but disallows Exportable.
+        var storage = KeyStorage(OperatingSystem.IsAndroid(), OperatingSystem.IsIOS());
+        using var cert = X509CertificateLoader.LoadPkcs12(pfx, s.Secret, storage);
+        if (!cert.HasPrivateKey) throw new CryptographicException();
         var listener = new TcpListener(address, s.Port);
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var peers = new List<Task>();
@@ -474,7 +509,7 @@ public sealed partial class LanSync : IDisposable
             while (!ct.IsCancellationRequested)
             {
                 using var check = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                check.CancelAfter(TimeSpan.FromSeconds(15));
+                check.CancelAfter(TimeSpan.FromSeconds(IsPhone ? 5 : 15));
                 TcpClient peer;
                 lock (gate) session.Accept = check;
                 try { peer = await listener.AcceptTcpClientAsync(check.Token); }

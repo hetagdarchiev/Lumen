@@ -6,7 +6,6 @@ internal static class Program
     public static void Main(string[] args)
     {
         try {
-            App.QrCode=s=>QRCoder.PngByteQRCodeHelper.GetQRCode(s,QRCoder.QRCodeGenerator.ECCLevel.M,7);
             AppBuilder.Configure<App>().UsePlatformDetect().WithLumenFonts().StartWithClassicDesktopLifetime(args); }
         catch(Exception ex)
         {

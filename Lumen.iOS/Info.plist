@@ -38,7 +38,7 @@
   <key>XSAppIconAssets</key>
   <string>Assets.xcassets/AppIcon.appiconset</string>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Люмен подключается к вашему компьютеру в домашней сети, чтобы синхронизировать операции, подписки и задачи.</string>
+  <string>Люмен подключается к устройствам в домашней сети для обмена выбранными подписками с семьёй и синхронизации личных записей с вашим компьютером.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsLocalNetworking</key>

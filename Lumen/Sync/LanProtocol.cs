@@ -91,6 +91,9 @@ public sealed partial class LanSync
         using var tcp = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
         using var close = ct.Register(tcp.Dispose);
         using var connect = Deadline(ct, 10);
+        // Restrict mobile F1 traffic to the same Wi-Fi interface used to host.
+        // Do not change routing for existing personal PC connections.
+        if (family && IsPhone && !loopback) tcp.Client.Bind(new IPEndPoint(HostAddress(""), 0));
         await tcp.ConnectAsync(IPAddress.Parse(s.Host), s.Port, connect.Token);
         using var tls = new SslStream(tcp.GetStream(), false, (_, cert, _, errors) =>
         {
@@ -166,7 +169,7 @@ public sealed partial class LanSync
             using var round = Deadline(ct, 35);
             if (host)
             {
-                try { await ReadAsync(tls, header, round.Token, session, peer); }
+                try { await ReadAsync(tls, header, round, session, peer); }
                 catch (InvalidDataException)
                 {
                     // Report a rejected snapshot without exposing error details.
@@ -185,7 +188,7 @@ public sealed partial class LanSync
             BinaryPrimitives.WriteInt32BigEndian(header, length);
             await tls.WriteAsync(header, round.Token);
             if (length != 0) await tls.WriteAsync(Utf8.GetBytes(json), round.Token);
-            if (!host) await ReadAsync(tls, header, round.Token, session, peer);
+            if (!host) await ReadAsync(tls, header, round, session, peer);
             ct.ThrowIfCancellationRequested();
             if (previous == null) ready();
             previous = json;
@@ -207,9 +210,15 @@ public sealed partial class LanSync
         }
     }
 
-    async Task ReadAsync(SslStream tls, byte[] header, CancellationToken ct, Session session, TcpClient? peer)
+    async Task ReadAsync(SslStream tls, byte[] header, CancellationTokenSource round, Session session, TcpClient? peer)
     {
+        // Family devices normally exchange headers every 1.3 seconds. A sleeping
+        // organiser may disappear without closing TCP. Stop displaying stale
+        // rows after several missed heartbeats, but allow full-sized transfers.
+        var ct = round.Token;
+        if (family) round.CancelAfter(TimeSpan.FromSeconds(7));
         await tls.ReadExactlyAsync(header, ct);
+        if (family) round.CancelAfter(TimeSpan.FromSeconds(35));
         int size = BinaryPrimitives.ReadInt32BigEndian(header);
         if (size == 0) return;
         if (size is < 0 or > MaxFrame) throw new InvalidDataException();

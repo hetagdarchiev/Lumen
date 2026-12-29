@@ -1,6 +1,9 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Lumen;
 
@@ -52,7 +55,9 @@ async Task FamilyChecks()
     LanSettings Settings(string id) => JsonSerializer.Deserialize(File.ReadAllBytes(PathFor(id)), LanJson.Default.LanSettings)!;
     var blocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var pauseForSleep = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     int beforeBinding = 0;
+    IPAddress? hostWifi = IPAddress.Loopback;
     LanSync Family(string id)
     {
         LanSync? pipe = null;
@@ -65,10 +70,11 @@ async Task FamilyChecks()
             {
                 if (pipe!.Mode == "host" && !pipe.Bound) Interlocked.Increment(ref beforeBinding);
                 q.Enqueue(message);
+                if (message == "simulate-sleep") return pauseForSleep.Task;
                 if (message != "pause-for-revocation") return Task.CompletedTask;
                 blocked.TrySetResult();
                 return release.Task;
-            }, familyChannel: true, loopbackOnly: true);
+            }, loopbackOnly: true, loopbackAddress: () => Volatile.Read(ref hostWifi), useFamily: true);
         sessions.Add(pipe);
         return pipe;
     }
@@ -121,6 +127,39 @@ async Task FamilyChecks()
     Check(ownerIdentity.DeviceKey?.Length == 32 && memberIdentity.DeviceKey?.Length > 32 &&
           memberIdentity.Pin?.Length == 32 && ownerIdentity.Family && memberIdentity.Family,
           "device private key remains on client with only its public fingerprint on host");
+    // Validate certificate persistence with both sets of key-storage flags.
+    // The test machine's TLS provider is used, not an actual Android or iOS device.
+    foreach (bool android in new[] { true, false })
+    {
+        var storage = LanSync.KeyStorage(android, !android);
+        using var cert = X509CertificateLoader.LoadPkcs12(ownerIdentity.Certificate!, ownerIdentity.Secret, storage);
+        using var key = cert.GetECDsaPrivateKey();
+        Check(key != null && memberIdentity.Pin!.SequenceEqual(cert.GetCertHash(HashAlgorithmName.SHA256)) &&
+              storage.HasFlag(X509KeyStorageFlags.EphemeralKeySet) &&
+              storage.HasFlag(X509KeyStorageFlags.Exportable) == android,
+              (android ? "Android" : "iOS") + " PFX flags retain the TLS key and peer fingerprint");
+    }
+
+    Volatile.Write(ref hostWifi, null);
+    await Eventually(() =>
+    {
+        if (owner.Code == "" && !member.Connected) return true;
+        owner.Wake();
+        return false;
+    }, "family host wake detects a missing Wi-Fi address and closes the old listener");
+    Check(owner.Bound && !owner.Connected && privateHost.Connected && privateClient.Connected,
+          "Wi-Fi loss preserves the F1 identity without affecting the separate personal pair");
+    payload[memberId] = "shared-change-after-wake";
+    Volatile.Write(ref hostWifi, IPAddress.Loopback);
+    await Eventually(() =>
+    {
+        if (owner.Code == invitation) return true;
+        owner.Wake();
+        return false;
+    }, "same Wi-Fi address restores the family endpoint after wake");
+    member.Wake();
+    await Eventually(() => member.Connected && owner.Connected && inbox["owner"].Contains(payload[memberId]),
+                     "bound family installation reconnects and sends missed updates", 14);
     member.Dispose();
     await Eventually(() => !owner.Connected && owner.Bound, "disconnect retains family ownership");
     await Reject(() => other.ConnectAsync(invitation), "invite reuse denied even with original client offline");
@@ -175,6 +214,21 @@ async Task FamilyChecks()
     member.Stop();
     privateClient.Stop();
     privateHost.Stop();
+
+    // A locked phone can lose Wi-Fi without either socket seeing a TCP close.
+    var organiser = Family("phone-organiser");
+    var guest = Family("phone-guest");
+    await organiser.StartHostAsync();
+    await guest.ConnectAsync(organiser.Code);
+    payload["phone-guest"] = "simulate-sleep";
+    await Eventually(() => inbox["phone-organiser"].Contains("simulate-sleep"),
+                     "simulated phone organiser suspended mid-exchange");
+    await Eventually(() => !guest.Connected, "missing family heartbeats clear stale connection promptly", 11);
+    pauseForSleep.TrySetResult();
+    guest.Wake();
+    await Eventually(() => guest.Connected && organiser.Connected, "phones resume F1 without a new code");
+    guest.Stop();
+    organiser.Stop();
 }
 
 try
@@ -194,6 +248,26 @@ try
     var client = Open("client");
     await host.ResumeAsync();
     Check(host.Mode == "off" && host.Code == "" && !Directory.Exists(root), "no listener or settings by default");
+    Check(LanSync.HostAllowed(true, true) && !LanSync.HostAllowed(true, false) &&
+          LanSync.HostAllowed(false, true) && LanSync.HostAllowed(false, false),
+          "phones can host F1 only, desktop supports both modes");
+    Check(LanSync.RequireWifi(wifi).Equals(wifi) &&
+          LanSync.MatchesWifi("en4", "en4", OperationalStatus.Up) &&
+          LanSync.MatchesWifi("en4", "en4", OperationalStatus.Unknown) &&
+          !LanSync.MatchesWifi("en4", "en4", OperationalStatus.Down) &&
+          !LanSync.MatchesWifi("en4", "en0", OperationalStatus.Up) &&
+          !LanSync.MatchesWifi("en4", "pdp_ip0", OperationalStatus.Up) &&
+          !LanSync.MatchesWifi("en4", "utun3", OperationalStatus.Up) &&
+          !LanSync.MatchesWifi(null, "en4", OperationalStatus.Up),
+          "Wi-Fi interface selection excludes cellular, VPN, stale and missing interfaces");
+    foreach (var ip in new IPAddress?[] { null, IPAddress.Any, IPAddress.Loopback, IPAddress.IPv6Loopback,
+                                          IPAddress.Broadcast, IPAddress.Parse("203.0.113.8") })
+    {
+        try { LanSync.RequireWifi(ip); }
+        catch (IOException) { continue; }
+        throw new Exception("Invalid mobile Wi-Fi endpoint accepted");
+    }
+    Check(true, "no mobile host fallback to wildcard, loopback, public or unavailable routes");
     await FamilyChecks();
     await Reject(() => client.ConnectAsync("wrong"), "malformed code rejected");
     await Reject(() => client.ConnectAsync("192.168.0.1:1234 " + new string('A', 28)), "test runner restricts peers to loopback");

@@ -126,8 +126,6 @@ public sealed class FamilyHub : IDisposable
     public void Create()
     {
         if(Busy||Active||stopped)return;
-        if(!test&&(OperatingSystem.IsAndroid()||OperatingSystem.IsIOS()))
-            throw new InvalidOperationException("Включите приём подключений на компьютере.");
         Open(Guid.NewGuid().ToString("N"),true);
         try{Persist();}catch{Reset(false);throw;}
         Changed?.Invoke();

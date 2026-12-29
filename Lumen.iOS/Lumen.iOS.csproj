@@ -6,8 +6,8 @@
     <Nullable>enable</Nullable>
     <ApplicationId>app.lumen.personal</ApplicationId>
     <ApplicationTitle>Люмен</ApplicationTitle>
-    <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
-    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>1.2.0</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
     <CodesignRequireProvisioningProfile Condition="'$(EnableCodeSigning)' == 'false'">false</CodesignRequireProvisioningProfile>
   </PropertyGroup>
   <ItemGroup>

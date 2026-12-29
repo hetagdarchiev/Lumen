@@ -7,13 +7,12 @@
   <ImplicitUsings>enable</ImplicitUsings>
   <AssemblyName>Lumen.Desktop</AssemblyName>
   <Product>Люмен</Product>
-  <Version>1.1.0</Version>
+  <Version>1.2.0</Version>
   <ApplicationIcon>../Lumen/Assets/lumen.ico</ApplicationIcon>
   <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
  </PropertyGroup>
  <ItemGroup>
   <ProjectReference Include="../Lumen/Lumen.csproj"/>
-  <PackageReference Include="QRCoder" Version="1.7.0" />
   <PackageReference Include="Avalonia.Desktop" Version="11.3.8" />
  </ItemGroup>
 </Project>

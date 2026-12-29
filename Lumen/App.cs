@@ -20,7 +20,8 @@ namespace Lumen;
 
 public sealed class App : Application
 {
-    public static Func<string,byte[]>? QrCode {get;set;}
+    public static Func<string,byte[]> QrCode {get;} = text =>
+        QRCoder.PngByteQRCodeHelper.GetQRCode(text,QRCoder.QRCodeGenerator.ECCLevel.M,7);
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
