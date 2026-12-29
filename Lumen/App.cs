@@ -202,7 +202,18 @@ public sealed partial class LumenView : UserControl
             ScheduleIfNeeded();
         }
     }
-    async void Begin(){try{cloud.Resume();await Task.WhenAll(sync.ResumeAsync(),family.ResumeAsync()); NotifyDue();}catch(Exception ex){Alert(ex.Message);}}
+    async void Begin()
+    {
+        try
+        {
+            cloud.Resume();
+            await Task.WhenAll(sync.ResumeAsync(),family.ResumeAsync());
+            NotifyDue();
+            if(ledger.AutoPostDeferred)
+                Alert(Tr("Регулярные операции отложены. Проверьте размер журнала и свободное место."),7500);
+        }
+        catch(Exception ex){Alert(ex.Message);}
+    }
     internal void SuspendOnline()=>cloud.Pause();
     internal void ResumeOnline(){cloud.Resume();cloud.Wake();}
     void BackgroundChanged()

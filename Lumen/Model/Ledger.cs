@@ -53,6 +53,7 @@ public sealed class Ledger
     internal LocalVault? Vault { get; }
     internal event Action? Committed;
     public bool PrivateNotifications => Vault?.RequiresPin==true || Profile.Privacy;
+    public bool AutoPostDeferred {get;private set;}
     public Ledger(string folder, LocalVault? vault=null)
     {
         Vault = vault;
@@ -65,7 +66,11 @@ public sealed class Ledger
             var book = LedgerJson.Parse(raw, allowLegacy: true);
             book.UpdateDemo();
             Publish(book, LedgerJson.Write(book));
-            PostDue(DateTime.Today);
+            // A full journal or read-only disk must not make previously
+            // verified records inaccessible. Leave the schedule untouched.
+            try { PostDue(DateTime.Today); }
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException)
+            { AutoPostDeferred=true; }
         }
         else Commit(Examples.Build(DateTime.Today));
     }
@@ -161,10 +166,11 @@ public sealed class Ledger
         lock (gate)
         {
             if (!ordered.Any(r => r.Kind == "repeat" && r.Active && string.CompareOrdinal(r.Date,cutoff) <= 0))
-                return false;
+            { AutoPostDeferred=false;return false; }
             var next=current.Copy();
             if (!Finance.Post(next,today,Now())) return false;
             Commit(next);
+            AutoPostDeferred=false;
             return true;
         }
     }

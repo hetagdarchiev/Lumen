@@ -663,5 +663,6 @@
   "Лицензии компонентов": "Licencias de terceros",
   "Файл сохранён": "Archivo guardado",
   "Не удалось прочитать файл.": "No se pudo leer el archivo.",
-  "Не удалось записать изменения. Проверьте доступ к файлам и свободное место.": "No se pudieron guardar los cambios. Revisa los permisos y el espacio disponible."
+  "Не удалось записать изменения. Проверьте доступ к файлам и свободное место.": "No se pudieron guardar los cambios. Revisa los permisos y el espacio disponible.",
+  "Регулярные операции отложены. Проверьте размер журнала и свободное место.": "Operaciones recurrentes aplazadas. Comprueba el tamaño del registro y el espacio disponible."
 }

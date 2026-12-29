@@ -1,13 +1,19 @@
 name: Lumen iOS
 on:
   workflow_dispatch:
+    inputs:
+      machine:
+        description: macOS runner and simulator architecture
+        type: choice
+        options: [macos-26-intel, macos-26]
+        default: macos-26-intel
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ inputs.machine == 'macos-26' && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 45
     env:
       DOTNET_INSTALL_DIR: ${{ github.workspace }}/.dotnet
@@ -23,6 +29,11 @@ jobs:
           global-json-file: global.json
       - name: Install .NET for iOS
         run: |
+          if [[ "$(uname -m)" == arm64 ]]; then
+            echo "SIM_RID=iossimulator-arm64" >> "$GITHUB_ENV"
+          else
+            echo "SIM_RID=iossimulator-x64" >> "$GITHUB_ENV"
+          fi
           if test -d /Applications/Xcode_27.2.app; then
             xcode=27.2
             workload=10.0.405
@@ -36,11 +47,11 @@ jobs:
           xcodebuild -version
           dotnet --version
           dotnet workload install ios --version "$workload"
-      - name: Build for Apple Silicon simulator
+      - name: Build for the iOS simulator
         run: |
-          bash Lumen.iOS/Widget/build.sh iossimulator-arm64
-          dotnet build "$PROJECT" -c Debug -f net10.0-ios -r iossimulator-arm64 -p:LumenWidget=true
-          app="Lumen.iOS/bin/Debug/net10.0-ios/iossimulator-arm64/Lumen.iOS.app"
+          bash Lumen.iOS/Widget/build.sh "$SIM_RID"
+          dotnet build "$PROJECT" -c Debug -f net10.0-ios -r "$SIM_RID" -p:LumenWidget=true
+          app="Lumen.iOS/bin/Debug/net10.0-ios/$SIM_RID/Lumen.iOS.app"
           test -s "$app/Info.plist"
           plutil -lint "$app/Info.plist" "$app/PlugIns/LumenWidget.appex/Info.plist"
           test -s "$app/PlugIns/LumenWidget.appex/LumenWidget"
@@ -69,7 +80,7 @@ jobs:
         timeout-minutes: 10
         run: |
           set -euo pipefail
-          app="Lumen.iOS/bin/Debug/net10.0-ios/iossimulator-arm64/Lumen.iOS.app"
+          app="Lumen.iOS/bin/Debug/net10.0-ios/$SIM_RID/Lumen.iOS.app"
           device=$(xcrun simctl list devices available -j | python3 -c '
           import json,sys
           devices=json.load(sys.stdin)["devices"]

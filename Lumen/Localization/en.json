@@ -663,5 +663,6 @@
   "Лицензии компонентов": "Third-party licenses",
   "Файл сохранён": "File saved",
   "Не удалось прочитать файл.": "Could not read the file.",
-  "Не удалось записать изменения. Проверьте доступ к файлам и свободное место.": "Could not save your changes. Check file permissions and available space."
+  "Не удалось записать изменения. Проверьте доступ к файлам и свободное место.": "Could not save your changes. Check file permissions and available space.",
+  "Регулярные операции отложены. Проверьте размер журнала и свободное место.": "Recurring transactions are on hold. Check your journal size and available storage."
 }

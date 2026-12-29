@@ -81,6 +81,26 @@ internal static class StressTests
             if(ReferenceEquals(snapshot,Rows())||Rows().Single(e=>e.Id==update.Id).Amount!=876.35m)
                 throw new Exception("Change not visible");
             Console.WriteLine("OK incoming change invalidates cached lists at the row limit");
+            // Move a future rule into the present, as if the app had stayed
+            // closed overnight while the ledger was at capacity.
+            var fullPath=Path.Combine(phone,"ledger.json");
+            remote.Delete("row-1");
+            remote.Save(new Entry{Kind="repeat",Name="Monthly bill",Amount=12m,Date=
+                DateTime.Today.AddDays(1).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)});
+            var full=System.Text.Json.Nodes.JsonNode.Parse(remote.Export())!;
+            full["repeat"]![0]!["date"]=dates[0];
+            File.WriteAllText(fullPath,full.ToJsonString());
+            var capVault=LocalVault.Open(phone);
+            var before=File.ReadAllBytes(fullPath);
+            var limited=new Ledger(phone,capVault);
+            if(!limited.AutoPostDeferred||limited.Entries.Count!=count||!before.SequenceEqual(File.ReadAllBytes(fullPath)))
+                throw new Exception("Could not open a full journal containing a due rule");
+            Console.WriteLine("OK full journal with due rule stays readable and unchanged");
+            limited.Delete("row-2");
+            if(!limited.PostDue(DateTime.Today)||limited.AutoPostDeferred||limited.PostDue(DateTime.Today)||
+                new Ledger(phone,capVault).Entries.Count(x=>x.Kind=="tx"&&x.Name=="Monthly bill")!=1)
+                throw new Exception("Pending bill not posted exactly once");
+            Console.WriteLine("OK deferred regular payment retries once when capacity is available");
         }
         finally{root.CloseApp();window.Close();}
     }
