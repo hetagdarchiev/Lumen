@@ -31,7 +31,8 @@ public static partial class NativeFeatures
     internal static string? QueuedAction;
     public static void QuickAction(string command)
     {
-        if(Root?.RunQuick(command)!=true)QueuedAction=command;
+        QueuedAction=command;
+        Root?.Drain();
     }
 }
 
@@ -110,16 +111,15 @@ public sealed class SecureRoot : Grid
         Timeout=seconds;
     }
 
-    internal bool RunQuick(string command)
+    // A cold shortcut can arrive before the child view has a usable size.
+    // Wait for both loading and layout, or for the next unlock/foreground.
+    internal void Drain()
     {
-        if(closed||hidden||Locked||View==null||!IsLoaded)return false;
-        View.QuickAction(command);
-        return true;
-    }
-
-    void Drain()
-    {
-        if(NativeFeatures.QueuedAction is {} command && RunQuick(command))NativeFeatures.QueuedAction=null;
+        if(NativeFeatures.QueuedAction is not {} command || closed || hidden || Locked ||
+            !ReferenceEquals(NativeFeatures.Root,this) || !IsLoaded ||
+            View is not { ReadyForShortcut:true } view)return;
+        NativeFeatures.QueuedAction=null;
+        view.QuickAction(command);
     }
 
     public void Backgrounded()
@@ -278,7 +278,11 @@ public sealed class SecureRoot : Grid
     {
         if(closed)return;
         closed=true;
-        if(ReferenceEquals(NativeFeatures.Root,this))NativeFeatures.Root=null;
+        if(ReferenceEquals(NativeFeatures.Root,this))
+        {
+            NativeFeatures.Root=null;
+            NativeFeatures.QueuedAction=null;
+        }
         timer.Stop();
         View?.CloseApp();
     }
@@ -286,6 +290,8 @@ public sealed class SecureRoot : Grid
 
 public sealed partial class LumenView
 {
+    internal bool ReadyForShortcut=>!closed && IsLoaded && IsEffectivelyVisible &&
+        layout>=0 && frame.Content!=null && Bounds.Width>0 && Bounds.Height>0;
     internal bool HasEditor=>shade.IsVisible;
     internal void Shield()
     {

@@ -84,7 +84,7 @@ public sealed partial class LumenView : UserControl
     static int Until(Entry item)=>(Date(item)-Today).Days;
     static string ActionText(Entry item)=>item.Action switch {"cancel"=>Tr("Отменить"),"renew"=>Tr("Продлить"),_=>Tr("Решить, продлевать ли")};
     static string Unit(Entry e)=>e.Period switch {"year"=>Tr("за год"),"week"=>Tr("за неделю"),"quarter"=>Tr("за квартал"),_=>Tr("за месяц")};
-    Profile prefs=null!;
+    Profile prefs=new();
     List<Entry> all=[];
     List<Entry> tx=[];
     List<Entry> monthTx=[];
@@ -118,6 +118,9 @@ public sealed partial class LumenView : UserControl
         alertsEnabled=File.Exists(alertConfig);
         var background=FamilyBackground.Current;
         ledger=background?.Ledger??new Ledger(folder,vault);
+        // Activation and reminder callbacks can run before the first layout.
+        // Prime the same immutable snapshot the first Refresh will reuse.
+        RefreshLists();
         cloud=new CloudSync(folder,ledger);
         cloud.Changed+=changed=>Dispatcher.UIThread.Post(()=>
         {
@@ -144,10 +147,18 @@ public sealed partial class LumenView : UserControl
         });
         Content=stage;
         stage.Children.Add(frame);stage.Children.Add(shade);stage.Children.Add(toast);
+        void QueueReadyCheck()
+        {
+            if(hostRoot!=null && NativeFeatures.QueuedAction!=null)
+                Dispatcher.UIThread.Post(hostRoot.Drain,DispatcherPriority.Loaded);
+        }
+        Loaded+=(_,_)=>QueueReadyCheck();
         SizeChanged+=(_,e)=>{
+            if(e.NewSize.Width<=0 || e.NewSize.Height<=0)return;
             int n=e.NewSize.Width<760?0:e.NewSize.Width<1050?1:2;
             if(layout!=n){layout=n;Refresh();}
             if(shade.Child is Border box)box.MaxHeight=Math.Max(230,e.NewSize.Height-40);
+            QueueReadyCheck();
         };
         KeyDown+=(_,e)=>{if(e.Key==Key.Escape&&shade.IsVisible){HideModal();e.Handled=true;}};
         AttachedToVisualTree+=(_,_)=>{

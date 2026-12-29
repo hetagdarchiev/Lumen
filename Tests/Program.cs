@@ -21,6 +21,7 @@ var outdir=Environment.GetEnvironmentVariable("LUMEN_PREVIEWS")??Path.Combine(pa
 if(args.Contains("--stress")){StressTests.Run(Path.Combine(path,"stress"));return;}
 if(args.Contains("--showcase")){Showcase.Run(path,outdir);return;}
 if(args.Contains("--phone")){MobileLayoutTests.Run(path);return;}
+if(args.Contains("--shortcuts")){ShortcutTests.Run(path);return;}
 if(args.Contains("--modern")){ModernTests.Run(path,outdir);return;}
 foreach(var w in new[]{1250,390,840,340}){
  var folder=Path.Combine(path,w.ToString());
@@ -223,6 +224,7 @@ foreach (bool supported in new[] { false, true })
 
 ModernTests.Run(path,outdir);
 MobileLayoutTests.Run(path);
+ShortcutTests.Run(path);
 
 sealed class PreviewBackground(string folder) : FamilyBackground(folder)
 {
