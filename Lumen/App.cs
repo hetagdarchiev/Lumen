@@ -303,9 +303,17 @@ public sealed partial class LumenView : UserControl
         b.Width=size;return b;
     }
     Button Primary(string text,Action f,string icon="Plus")=>Tap(Center(Row(7,Glyph(icon,contrast,19),T(text,15,contrast,650))),f,accent,44,16,14);
-    Button Soft(string text,Action f)=>Tap(Center(T(text,14,ink,550)),f,field,40,13,12);
+    Button Soft(string text,Action f)
+    {
+        var label=Center(T(text,14,ink,550,true));
+        label.TextAlignment=TextAlignment.Center;
+        var button=Tap(label,f,field,0,13,12);
+        button.MinHeight=40;
+        button.Padding=new(13,6);
+        return button;
+    }
     Button Link(string text,Action f)=>Tap(Center(T(text,14,accent,570)),f,null,32,5);
-    Control Heading(string title,Control? right=null)=>Across("*,Auto",T(title,mobile?18:20,ink,670),right??Gap());
+    Control Heading(string title,Control? right=null)=>Across("*,Auto",T(title,mobile?18:20,ink,670,true),right??Gap());
     Border Rule()=>new(){Height=1,Background=B(line)};
     ScrollViewer Scroll(Control child)=>new(){Content=child,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalContentAlignment=H.Stretch};
     int toastNo;

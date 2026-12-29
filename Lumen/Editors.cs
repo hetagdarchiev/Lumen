@@ -109,7 +109,9 @@ public sealed partial class LumenView
             form.Children.Add(Equal(11,Field(Tr("Сумма, ")+currency,amount),Field(Tr("Период"),period)));
             form.Children.Add(Field(Tr("Срок окончания"),dt));
             if(wallets.ItemCount>1)form.Children.Add(Field(Tr("Кошелёк"),wallets));
-            form.Children.Add(Across("1.45*,12,*",Field(Tr("О чём напомнить"),action),Gap(),Field(Tr("За сколько дней"),lead)));
+            var reminder=Field(Tr("О чём напомнить"),action);
+            var days=Field(Tr("За сколько дней"),lead);
+            form.Children.Add(Bounds.Width<360?Col(12,reminder,days):Across("1.45*,12,*",reminder,Gap(),days));
             form.Children.Add(active);
             if(canShare){
                 form.Children.Add(familyToggle);

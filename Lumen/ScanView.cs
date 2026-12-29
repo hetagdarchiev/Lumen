@@ -66,8 +66,9 @@ public sealed partial class LumenView
     Control ScanButtons(TextBox target)
     {
         var file=Soft(Tr("QR из файла"),()=>Scan(false,target));
-        return NativeFeatures.Camera==null?file:
-            Equal(8,Soft(Tr("Сканировать QR"),()=>Scan(true,target)),file);
+        if(NativeFeatures.Camera==null)return file;
+        var scan=Soft(Tr("Сканировать QR"),()=>Scan(true,target));
+        return Bounds.Width<480?Col(8,scan,file):Equal(8,scan,file);
     }
 
     async void Scan(bool camera,TextBox? target)
