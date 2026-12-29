@@ -80,6 +80,14 @@ internal static class ModernTests
             Click("Добавить");
             var log=new Ledger(dir,vault);
             Check(log.Entries.Single(t=>t.Kind=="tx").Amount==845.2m&&log.Entries.Count(e=>e.Kind=="repeat")==1,"regular transaction posted once");
+            var mixedCase=new Entry { Kind="budget", Category="тРансПорт", Name="Travel", Amount=123 };
+            Call("PlanEdit","budget",mixedCase);
+            Check(Visible<ComboBox>().Any(b=>b.SelectedItem?.ToString()=="Транспорт"),"budget editor preserves category regardless of case");
+            Call("HideModal");
+            mixedCase.Kind="tx";
+            Call("Edit","tx",mixedCase,null);
+            Check(Visible<ComboBox>().Any(b=>b.SelectedItem?.ToString()=="Транспорт"),"transaction editor preserves category regardless of case");
+            Call("HideModal");
             Capture("plan-phone");
             Call("ExplainForecast");Capture("forecast");Call("HideModal");
             Call("SetLayout","502413","3",true);
@@ -145,6 +153,22 @@ internal static class ModernTests
 
             var hub=(FamilyHub)typeof(LumenView).GetField("family",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(view)!;
             var client=(Ledger)typeof(LumenView).GetField("ledger",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(view)!;
+            client.Save(new Entry{Kind="tx",Name="First taxi",Category="Transport",Amount=10});
+            client.Save(new Entry{Kind="tx",Name="Second taxi",Category="TRANSPORT",Amount=20});
+            Call("Go",1);
+            var catFilter=Visible<ComboBox>().Single(b=>b.Items.Cast<string>().Any(t=>t.Equals("transport",StringComparison.OrdinalIgnoreCase)));
+            var both=catFilter.Items.Cast<string>().Where(t=>t.Equals("transport",StringComparison.OrdinalIgnoreCase)).ToArray();
+            Check(both.Length==1,"category picker merges mixed-case options");
+            catFilter.SelectedItem=both.Single();
+            Layout();
+            Check(Visible<TextBlock>().Any(b=>b.Text=="First taxi")&&Visible<TextBlock>().Any(b=>b.Text=="Second taxi"),
+                "category filter includes all matching entries");
+            Call("Go",5);
+            var breakdown=Visible<TextBlock>().Where(b=>string.Equals(b.Text,"Transport",StringComparison.OrdinalIgnoreCase))
+                .Select(b=>b.Parent).OfType<Grid>()
+                .SelectMany(row=>row.Children.OfType<TextBlock>()).Where(b=>b.Text?.Contains('%')==true).ToArray();
+            Check(breakdown.Length==1 && breakdown[0].Text!.StartsWith(Price(30,"₽"),StringComparison.Ordinal),
+                "monthly chart groups mixed-case categories together");
             var service=new Entry{Kind="subs",Name="Family Music",Amount=12.99m,Date=DateTime.Today.AddDays(8).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)};
             client.Save(service);
             Call("Go",7);

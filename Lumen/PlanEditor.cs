@@ -34,7 +34,7 @@ public sealed partial class LumenView
         var target=WalletPicker(item.Destination,out var to);
         if(old==null&&target.ItemCount>1)target.SelectedIndex=1;
         string[] categories=Categories("out");
-        var category=Select([..categories.Select(CategoryText),Tr("+ Своя категория")],old==null?0:Array.IndexOf(categories,item.Category));
+        var category=Select([..categories.Select(CategoryText),Tr("+ Своя категория")],old==null?0:CategoryIndex(categories,item.Category));
         var custom=Input("",Tr("Новая категория"),120);
         custom.IsVisible=false;
         category.SelectionChanged+=(_,_)=>custom.IsVisible=category.SelectedIndex==categories.Length;

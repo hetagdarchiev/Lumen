@@ -20,13 +20,14 @@ public sealed partial class LumenView
         toolbar.Children.Add(Tap(Center(Row(9,Glyph("Receipt",accent,18),T(Tr("Распознать чек"),14,accent,570))),StartReceipt,smallBg,42,5));
         var check=new CheckBox{Content=Tr("Все даты"),IsChecked=showAll,FontSize=14,Foreground=B(ink)};
         check.IsCheckedChanged+=(_,_)=>{showAll=check.IsChecked==true;Refresh();};
-        var possible=new[]{Tr("Все категории")}.Concat(tx.Select(t=>t.Category).Distinct().Order()).ToArray();
-        if(!possible.Skip(1).Contains(category))category="";
-        var cats=Select(possible.Select(CategoryText).ToArray(),Math.Max(0,Array.IndexOf(possible,category)));
+        var possible=new[]{Tr("Все категории")}.Concat(tx.Select(t=>t.Category).Distinct(StringComparer.OrdinalIgnoreCase).Order()).ToArray();
+        int selected=CategoryIndex(possible,category,1);
+        category=selected==0?"":possible[selected];
+        var cats=Select(possible.Select(CategoryText).ToArray(),selected);
         cats.SelectionChanged+=(_,_)=>{category=cats.SelectedIndex>0?possible[cats.SelectedIndex]:"";Refresh();};
         toolbar.Children.Add(mobile&&Bounds.Width<440?Col(5,cats,check):Across("*,14,Auto",cats,Gap(),check));
         return Col(15,Metrics(values),Card(Col(15,toolbar,FindList(()=>values.Where(t=>
-            (filter==0||t.Type==(filter==1?"out":"in"))&&(category==""||category==t.Category)),Operation,"tx"))));
+            (filter==0||t.Type==(filter==1?"out":"in"))&&(category==""||string.Equals(category,t.Category,StringComparison.OrdinalIgnoreCase))),Operation,"tx"))));
     }
     Control ToDo(){
         var done=tasks.Count(t=>t.Done);
@@ -104,7 +105,7 @@ public sealed partial class LumenView
         var realized=Realized;
         var breakdown=Col(12,Heading(Tr("За месяц")),Tabs(Tr("Расходы"),Tr("Доходы")));
         string type=filter==0?"out":"in";var total=Total(realized,type);
-        foreach(var group in realized.Where(t=>t.Type==type).GroupBy(t=>t.Category).OrderByDescending(g=>g.Sum(e=>e.Amount))){
+        foreach(var group in realized.Where(t=>t.Type==type).GroupBy(t=>t.Category,StringComparer.OrdinalIgnoreCase).OrderByDescending(g=>g.Sum(e=>e.Amount))){
             var part=group.Sum(t=>t.Amount);
             var pct=(double)(part/total);
             var desc=Across("*,Auto",T(CategoryText(group.Key),14),T(Money(part)+"  ·  "+pct.ToString("P0",Locale),13,muted,530));

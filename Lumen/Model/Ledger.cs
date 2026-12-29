@@ -113,9 +113,25 @@ public sealed class Ledger
         expected.Validate();
         if (!current.Rows.TryGetValue(expected.Id, out var row) || row.Value == null)
             throw new InvalidDataException("Запись уже удалена на другом устройстве.");
+        if (row.Value.Kind == "budget" && !ordered.Any(e => e.Id == expected.Id)) throw Conflict();
         if (row.Value.Kind != expected.Kind || LedgerJson.Text(row.Value) != LedgerJson.Text(expected))
             throw Conflict();
         return row.Value;
+    }
+
+    // A category has one effective limit for each start month. Two devices
+    // can independently create that limit with different IDs while offline.
+    // Keep both source rows for sync until the user edits or deletes the limit.
+    private static string BudgetKey(Entry budget) => budget.Date[..7] + budget.Category;
+
+    private void ResolveBudget(Book next, Entry previous, long stamp)
+    {
+        if (!ordered.Any(e => e.Id == previous.Id)) throw Conflict();
+        var key = BudgetKey(previous);
+        foreach (var (id, row) in current.Rows)
+            if (id != previous.Id && row.Value is { Kind: "budget" } other &&
+                string.Equals(key, BudgetKey(other), StringComparison.OrdinalIgnoreCase))
+                next.Rows[id] = new Change(stamp, null);
     }
 
     public void Save(Entry e) => SaveEntry(e, null, checkOriginal: false);
@@ -139,16 +155,17 @@ public sealed class Ledger
                 if (LedgerJson.Text(old.Value) == LedgerJson.Text(value)) return;
             }
             var next = current.Copy();
-            if (value.Kind == "budget" && current.Rows.Values.Any(r => r.Value is { Kind:"budget" } b &&
-                b.Id != value.Id && b.Date[..7] == value.Date[..7] &&
-                string.Equals(b.Category,value.Category,StringComparison.OrdinalIgnoreCase)))
+            if (value.Kind == "budget" && ordered.Any(b => b.Kind == "budget" &&
+                b.Id != value.Id && string.Equals(BudgetKey(b), BudgetKey(value), StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("Для этой категории уже есть лимит на выбранный месяц.");
             if (value.Kind is "move" or "tx" or "repeat" or "subs")
             {
                 EnsureWallet(value.Wallet);
                 if(value.Kind == "move") EnsureWallet(value.Destination);
             }
-            next.Rows[value.Id] = new Change(Now(), value);
+            var stamp = Now();
+            if (old?.Value is { Kind: "budget" } prior) ResolveBudget(next, prior, stamp);
+            next.Rows[value.Id] = new Change(stamp, value);
             if (value.Kind == "repeat") Finance.Post(next,DateTime.Today,Now());
             Commit(next);
         }
@@ -257,7 +274,9 @@ public sealed class Ledger
                 e.Kind == "move" && e.Destination == id))
             throw new InvalidDataException("Сначала перенесите записи из этого кошелька.");
         var next = current.Copy();
-        next.Rows[id] = new Change(Now(), null);
+        var stamp = Now();
+        if (entry?.Value is { Kind: "budget" } budget) ResolveBudget(next, budget, stamp);
+        next.Rows[id] = new Change(stamp, null);
         Commit(next);
     }
 
@@ -325,10 +344,14 @@ public sealed class Ledger
             Book.IsExample(id) && int.TryParse(id.AsSpan(5), System.Globalization.NumberStyles.None,
                 System.Globalization.CultureInfo.InvariantCulture, out int index) ? index : 0;
         // The views sort by date with a stable sort. Use the newest edit for equal dates.
+        // Rows is sorted by ID, so a timestamp tie resolves the same way on
+        // every device even when the offline journals arrive in reverse order.
+        var limits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         ordered = book.Rows.Values.Where(row => row.Value != null)
             .OrderByDescending(row => row.Modified)
             .ThenByDescending(row => DemoNumber(row.Value!.Id))
-            .Select(row => row.Value!).ToArray();
+            .Select(row => row.Value!)
+            .Where(item => item.Kind != "budget" || limits.Add(BudgetKey(item))).ToArray();
         current = book;
         snapshot = text;
         clock = Math.Max(book.ProfileTime, book.Rows.Values.Select(x => x.Modified).DefaultIfEmpty().Max());

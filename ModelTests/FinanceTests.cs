@@ -64,6 +64,43 @@ internal static class FinanceTests
         b.Import(legacy);
         check(b.Snapshot()==a.Snapshot(),"legacy import preserves new financial fields");
 
+        // Two separate IDs can describe the same monthly limit after an offline edit.
+        var leftPath=folder();
+        var left=new Ledger(leftPath);left.ClearExamples();
+        var right=new Ledger(folder());right.Merge(left.Snapshot());
+        var february=new Entry { Kind="budget", Date="2024-02-01", Name="Travel", Category="Travel", Amount=440 };
+        var march=new Entry { Kind="budget", Date="2024-03-01", Name="Travel", Category="Travel", Amount=715 };
+        var parallel=new Entry { Kind="budget", Date="2024-03-01", Name="TRAVEL", Category="TRAVEL", Amount=550 };
+        left.Save(february);left.Save(march);
+        right.Save(parallel);
+        var leftOffline=left.Snapshot();var rightOffline=right.Snapshot();
+        left.Merge(rightOffline);right.Merge(leftOffline);
+        var start=new DateTime(2024,3,1);
+        Entry VisibleLimit(Ledger db) => Finance.Budgets(db.Entries,start).Single().Budget;
+        var active=VisibleLimit(left);
+        var other=active.Id==march.Id?parallel:march;
+        check(active.Id==VisibleLimit(right).Id && left.Snapshot()==right.Snapshot(),"offline limits for the same month converge");
+        reject(()=>left.SaveEdit(other.Copy(),other),"unchanged stale limit form detects an offline winner");
+        var revised=active.Copy();revised.Amount=620;
+        left.SaveEdit(revised,active);
+        right.Merge(left.Snapshot());
+        check(VisibleLimit(right).Amount==620 && left.Snapshot()==right.Snapshot(),"can revise a merged category limit");
+        check(left.Entries.Count(e=>e.Kind=="budget")==2 && Finance.Budgets(left.Entries,start.AddMonths(-1)).Single().Budget.Amount==440,
+            "editing a merged limit keeps the previous month");
+        reject(()=>right.SaveEdit(other.Copy(),other),"losing offline limit cannot be saved from a stale form");
+        right.DeleteEdit(VisibleLimit(right));
+        left.Merge(right.Snapshot());left.Merge(leftOffline);left.Merge(rightOffline);
+        check(VisibleLimit(left).Amount==440 && new Ledger(leftPath).Snapshot()==left.Snapshot(),
+            "old offline limits cannot reappear after edit and deletion");
+        var fromBackup=new Ledger(folder());
+        fromBackup.Import(rightOffline);fromBackup.Import(leftOffline);
+        check(fromBackup.Entries.Count(e=>e.Kind=="budget")==2 && VisibleLimit(fromBackup).Id==active.Id,
+            "backup imports expose just the selected limit");
+        reject(()=>fromBackup.DeleteEdit(other),"stale delete cannot remove the latest limit");
+        fromBackup.DeleteEdit(VisibleLimit(fromBackup));
+        fromBackup.Merge(leftOffline);fromBackup.Merge(rightOffline);
+        check(VisibleLimit(fromBackup).Id==february.Id,"deleting a merged limit directly also clears competing offline records");
+
         var first=new DateTime(DateTime.Today.Year+1,1,31);
         var rule=new Entry{Kind="repeat",Name="Payroll",Type="in",Wallet=card.Id,Date=Entry.Iso(first),Amount=400};
         a.Save(rule);b.Merge(a.Snapshot());

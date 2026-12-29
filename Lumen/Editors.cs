@@ -6,7 +6,11 @@ public sealed partial class LumenView
     static readonly string[] OutCats=["Продукты","Транспорт","Кафе и рестораны","Покупки","Жильё","Здоровье","Развлечения","Связь","Подписки","Образование","Путешествия","Подарки","Другое"];
     static readonly string[] InCats=["Зарплата","Фриланс","Инвестиции","Подарки","Другое"];
     // Stable category names are part of the v1 backup format. Translate only built-ins and examples.
-    static string CategoryText(string key)=>OutCats.Contains(key)||InCats.Contains(key)?Tr(key):key;
+    static readonly Dictionary<string,string> BuiltInCategories=OutCats.Concat(InCats)
+        .Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(key=>key,StringComparer.OrdinalIgnoreCase);
+    static string CategoryText(string key)=>BuiltInCategories.TryGetValue(key,out var name)?Tr(name):key;
+    static int CategoryIndex(string[] choices,string key,int start=0)=>
+        Math.Max(0,Array.FindIndex(choices,start,c=>string.Equals(c,key,StringComparison.OrdinalIgnoreCase)));
     static string EntryName(Entry item)=>item.Id.StartsWith("demo-",StringComparison.Ordinal)
         ?Tr(item.Name):item.Kind is "tx" or "repeat" &&item.Name==item.Category?CategoryText(item.Name):item.Name;
 
@@ -84,7 +88,7 @@ public sealed partial class LumenView
             void LoadCats(string? current){
                 string moneyType=types.SelectedIndex==1?"in":"out";
                 options=Categories(moneyType).Append(Tr("+ Своя категория")).ToArray();
-                cat.ItemsSource=options.Select(CategoryText).ToArray();cat.SelectedIndex=current==null?0:Math.Max(0,Array.IndexOf(options,current));custom.IsVisible=false;
+                cat.ItemsSource=options.Select(CategoryText).ToArray();cat.SelectedIndex=current==null?0:CategoryIndex(options,current);custom.IsVisible=false;
             }
             LoadCats(old?.Category);
             cat.SelectionChanged+=(_,_)=>custom.IsVisible=cat.SelectedIndex==cat.ItemCount-1;
