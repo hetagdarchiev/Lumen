@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Android.apk">Скачать APK для Android</a></b> ·
-  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Windows-x64.exe">Windows x64</a></b> ·
-  <b><a href="#скачать">macOS, Linux и ARM64</a></b> ·
-  <a href="https://github.com/hetagdarchiev/Lumen/releases/latest">Последняя версия</a>
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Android.apk">Android&nbsp;APK</a></b> ·
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Windows-x64.exe">Windows&nbsp;x64</a></b> ·
+  <b><a href="#скачать">macOS&nbsp;и&nbsp;Linux</a></b> ·
+  <a href="https://github.com/hetagdarchiev/Lumen/releases/latest">Все&nbsp;сборки</a>
 </p>
 
 ![На компьютере видны баланс, график и задачи, на телефоне — стоимость подписок и даты продления](Preview/overview-ru.png)

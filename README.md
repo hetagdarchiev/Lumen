@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Android.apk">Download Android APK</a></b> ·
-  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Windows-x64.exe">Windows x64</a></b> ·
-  <b><a href="#downloads">macOS, Linux &amp; ARM64</a></b> ·
-  <a href="https://github.com/hetagdarchiev/Lumen/releases/latest">Latest release</a>
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Android.apk">Android&nbsp;APK</a></b> ·
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Windows-x64.exe">Windows&nbsp;x64</a></b> ·
+  <b><a href="#downloads">macOS&nbsp;&amp;&nbsp;Linux</a></b> ·
+  <a href="https://github.com/hetagdarchiev/Lumen/releases/latest">All&nbsp;downloads</a>
 </p>
 
 ![Lumen showing income and expense trends on desktop and a list of upcoming subscription renewals on a phone. All figures are sample data.](Preview/en/overview.png)
