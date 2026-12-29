@@ -1,0 +1,11 @@
+# Applies only to a disposable Docker Compose test in GitHub Actions.
+# Keep both listeners on the runner. Caddy issues a certificate for localhost.
+services:
+  relay:
+    ports:
+      - "127.0.0.1:38080:8080"
+  caddy:
+    environment:
+      LUMEN_DOMAIN: localhost
+    ports: !override
+      - "127.0.0.1:38443:443"

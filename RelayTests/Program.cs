@@ -24,6 +24,12 @@ static async Task Reject(Func<Task> action,string label)
     {Check(true,label);return;}
     throw new Exception(label);
 }
+if(args is ["--https"])
+{
+    await HttpsChecks.Run(Check,Await);
+    return;
+}
+if(args.Length!=0)throw new ArgumentException("Expected no arguments or --https");
 var root=Path.Combine(AppContext.BaseDirectory,"relay-test-"+Guid.NewGuid().ToString("N"));
 string Dir(string name)=>Path.Combine(root,name);
 var setup=Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));

@@ -62,7 +62,7 @@ jobs:
       - run: dotnet run --project ModelTests -c Release
       - run: dotnet run --project Tests -c Release
       - run: dotnet run --project RelayTests -c Release
-      - name: Docker Compose, запуск и запись в том
+      - name: Docker Compose, HTTPS, WSS и изоляция семейных данных
         working-directory: Lumen.Relay
         run: |
           set -euo pipefail
@@ -70,9 +70,12 @@ jobs:
           openssl rand -hex 32 > secrets/relay-token.txt
           chmod 444 secrets/relay-token.txt
           docker compose config --quiet
+          export COMPOSE_FILE="compose.yaml:../RelayTests/compose.ci.yaml"
+          export COMPOSE_PROJECT_NAME="lumen-ci-${GITHUB_RUN_ID}"
+          docker compose config --quiet
           docker compose build relay
           trap 'docker compose down -v --remove-orphans' EXIT
-          docker compose run -d --name test-relay -p 127.0.0.1:38080:8080 relay
+          docker compose up -d
           base=http://127.0.0.1:38080
           # Docker publishes the port before Kestrel starts accepting HTTP.
           ready=false
@@ -83,11 +86,28 @@ jobs:
             fi
             sleep 1
           done
-          if [[ "$ready" != true ]]; then docker logs test-relay; exit 1; fi
+          if [[ "$ready" != true ]]; then docker compose logs relay; exit 1; fi
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/v1/create/journal")" = 401
           test "$(curl -fsS -X POST -H "Authorization: Bearer $(cat secrets/relay-token.txt)" "$base/v1/create/journal" | wc -c)" = 129
-          docker compose run --rm --no-deps --entrypoint sh relay -c 'test "$(id -u)" != 0 && test "$(ls /data/*.room | wc -l)" = 1'
-          docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
+          docker compose exec -T relay sh -c 'test "$(id -u)" != 0 && test "$(ls /data/*.room | wc -l)" = 1'
+          docker compose exec -T caddy caddy validate --config /etc/caddy/Caddyfile
+          cert="$RUNNER_TEMP/lumen-ci-root.crt"
+          for attempt in {1..30}; do
+            if docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$cert" 2>/dev/null &&
+               [[ "$(curl -fs --max-time 2 --cacert "$cert" https://localhost:38443/health || true)" == "Lumen relay 2" ]]; then
+              break
+            fi
+            sleep 1
+          done
+          test "$(curl -fsS --cacert "$cert" https://localhost:38443/health)" = "Lumen relay 2"
+          SSL_CERT_FILE="$cert" LUMEN_CI_SETUP_FILE="$PWD/secrets/relay-token.txt" \
+            dotnet run --project ../RelayTests -c Release --no-build -- --https
+          # Only the initial probe room should remain after both client sessions have closed.
+          for attempt in {1..15}; do
+            if docker compose exec -T relay sh -c 'test "$(ls /data/*.room | wc -l)" = 1'; then exit 0; fi
+            sleep 1
+          done
+          exit 1
 
   android:
     name: Android · сборка APK
