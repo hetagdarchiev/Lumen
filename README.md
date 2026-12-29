@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Android.apk">Android&nbsp;APK</a></b> ·
-  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Windows-x64.exe">Windows&nbsp;x64</a></b> ·
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Android.apk">Android&nbsp;APK</a></b> ·
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Windows-x64.exe">Windows&nbsp;x64</a></b> ·
   <b><a href="#downloads">macOS&nbsp;&amp;&nbsp;Linux</a></b> ·
-  <a href="https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.0">All&nbsp;downloads</a>
+  <a href="https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1">All&nbsp;downloads</a>
 </p>
 
 <p align="center">
@@ -25,21 +25,19 @@ Lumen is a personal finance app for phones and computers. Start with the sample 
 
 <a id="downloads"></a>
 
-## Lumen 2.0.0 preview
-
-> **Linux** · A new profile can put the journal in your launch directory. Please wait for 2.0.1. [Keep your existing journal](docs/LINUX.md).
+## Download Lumen 2.0.1
 
 > **Updating from 1.x?** In the old version, choose **Settings → Save backup** on each device. Store the unencrypted JSON privately. Update all linked devices. On first launch, 2.0 encrypts your local journal. Older versions cannot open the new format.
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Android 6+ | [Signed APK](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Android.apk) | Open the APK in Files. To update, install over the existing app. |
-| Windows 10 (2004)+ | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Windows-x64.exe) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Windows-arm64.exe) | Run the EXE. Most Intel and AMD PCs use x64. |
-| macOS | [Apple Silicon](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-macOS-Apple-Silicon.zip) · [Intel](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-macOS-Intel.zip) | Unzip and move `Lumen.app` to Applications. |
-| Linux | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Linux-x64.tar.gz) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Linux-arm64.tar.gz) | Extract and run `./Lumen/Lumen`. Requires glibc and X11 or XWayland. |
+| Android 6+ | [Signed APK](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Android.apk) | Open the APK in Files. To update, install over the existing app. |
+| Windows 10 (2004)+ | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Windows-x64.exe) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Windows-arm64.exe) | Run the EXE. Most Intel and AMD PCs use x64. |
+| macOS | [Apple Silicon](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-macOS-Apple-Silicon.zip) · [Intel](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-macOS-Intel.zip) | Unzip and move `Lumen.app` to Applications. |
+| Linux | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Linux-x64.tar.gz) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Linux-arm64.tar.gz) | Extract and run `./Lumen/Lumen`. Requires glibc and X11 or XWayland. [Upgrading on Linux](docs/LINUX.md). |
 | iPhone & iPad | [Source + widget](Lumen.iOS) | Requires [Xcode and Apple signing](docs/BUILD.md#iphone). No signed IPA is available. |
 
-[SHA-256 checksums](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/SHA256SUMS.txt) · [Release notes](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.0) · [Verification report](docs/TESTING.md)
+[SHA-256 checksums](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/SHA256SUMS.txt) · [How to check a file](docs/TESTING.md#verify-download) · [Release notes](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1) · [Verification report](docs/TESTING.md)
 
 Desktop downloads include .NET. Windows has no Authenticode publisher signature. The macOS app has no Developer ID signature or Apple notarization. Your system may warn you or block launch.
 

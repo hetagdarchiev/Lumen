@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Android.apk">Android&nbsp;APK</a></b> ·
-  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Windows-x64.exe">Windows&nbsp;x64</a></b> ·
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Android.apk">Android&nbsp;APK</a></b> ·
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Windows-x64.exe">Windows&nbsp;x64</a></b> ·
   <b><a href="#downloads">macOS&nbsp;и&nbsp;Linux</a></b> ·
-  <a href="https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.0">Все&nbsp;файлы</a>
+  <a href="https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1">Все&nbsp;файлы</a>
 </p>
 
 <p align="center">
@@ -25,21 +25,19 @@
 
 <a id="downloads"></a>
 
-## Предварительная версия Люмена 2.0.0
-
-> **Linux** · В новом профиле журнал мог попасть в папку запуска. Дождитесь 2.0.1. [Как сохранить записи](docs/LINUX.md#ru).
+## Скачать Люмен 2.0.1
 
 > **Переходите с 1.x?** На каждом устройстве в старой версии выберите **Настройки → Сохранить копию**. Уберите незашифрованный JSON в надёжное место. Обновите все связанные устройства. При первом запуске Люмен 2.0 зашифрует локальный журнал. Старые версии не смогут открыть новый формат.
 
 | Система | Файл | Установка |
 | --- | --- | --- |
-| Android 6+ | [Подписанный APK](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Android.apk) | Откройте APK через «Файлы». Обновляйте поверх старой версии без удаления. |
-| Windows 10 (2004)+ | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Windows-x64.exe) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Windows-arm64.exe) | Запустите EXE. Для большинства ПК с Intel и AMD подойдёт x64. |
-| macOS | [Apple Silicon](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-macOS-Apple-Silicon.zip) · [Intel](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-macOS-Intel.zip) | Распакуйте ZIP и перенесите `Lumen.app` в «Программы». |
-| Linux | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Linux-x64.tar.gz) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Linux-arm64.tar.gz) | Распакуйте архив и запустите `./Lumen/Lumen`. Нужны glibc и X11 либо XWayland. |
+| Android 6+ | [Подписанный APK](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Android.apk) | Откройте APK через «Файлы». Обновляйте поверх старой версии без удаления. |
+| Windows 10 (2004)+ | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Windows-x64.exe) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Windows-arm64.exe) | Запустите EXE. Для большинства ПК с Intel и AMD подойдёт x64. |
+| macOS | [Apple Silicon](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-macOS-Apple-Silicon.zip) · [Intel](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-macOS-Intel.zip) | Распакуйте ZIP и перенесите `Lumen.app` в «Программы». |
+| Linux | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Linux-x64.tar.gz) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/Lumen-2.0.1-Linux-arm64.tar.gz) | Распакуйте архив и запустите `./Lumen/Lumen`. Нужны glibc и X11 либо XWayland. [Обновление в Linux](docs/LINUX.md#ru). |
 | iPhone и iPad | [Проект и виджет](Lumen.iOS) | Нужны [Xcode и подпись Apple](docs/BUILD.md#iphone). Готового подписанного IPA нет. |
 
-[Контрольные суммы SHA-256](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/SHA256SUMS.txt) · [Что нового](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.0) · [Результаты проверок](docs/TESTING.md)
+[Контрольные суммы SHA-256](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/SHA256SUMS.txt) · [Как проверить файл](docs/TESTING.md#verify-download) · [Что нового](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1) · [Результаты проверок](docs/TESTING.md)
 
 Файлы для компьютеров уже содержат .NET. У версии для Windows нет подписи издателя Authenticode, у версии для macOS нет подписи Developer ID и нотариализации Apple. Система может предупредить о файле или заблокировать запуск.
 

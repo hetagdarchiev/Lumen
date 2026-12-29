@@ -10,6 +10,8 @@ En [la última versión](https://github.com/hetagdarchiev/Lumen/releases/latest)
 
 **¿Actualizas desde la versión 1.x?** Antes de instalar 2.0, crea una copia en cada dispositivo con **Ajustes → Crear copia**. Protege el archivo JSON, que se puede leer sin contraseña. Actualiza todos los dispositivos vinculados. En Android, instala el APK sin desinstalar Lumen. Al abrir la nueva versión, se cifra el diario local. La versión anterior ya no podrá leerlo.
 
+**Linux** · Si después de actualizar a 2.0.1 solo ves ejemplos, conserva la carpeta anterior. [Cómo recuperar tus datos](LINUX.md) (en inglés).
+
 ### Empieza con tus datos
 
 1. Abre **Ajustes** desde **Más** en el móvil o desde la barra lateral en el ordenador. En **Apariencia → Idioma de la aplicación**, elige **Español** en cada dispositivo.
@@ -42,6 +44,8 @@ El organizador, el titular de la suscripción y quien la consulta deben estar co
 
 **从 1.x 升级前**，请先在每台设备上选择 **设置 → 保存备份**。旧版 JSON 备份无需密码即可读取，请妥善保管。更新所有已配对设备。Android 上请直接覆盖安装，不要卸载旧版。首次打开 2.0 时，本地账本会自动加密，此后旧版将无法打开它。
 
+**Linux** · 如果升级到 2.0.1 后只看到示例，请保留原来的文件夹。参阅[恢复账本的步骤](LINUX.md)（英文）。
+
 ### 首次使用
 
 1. 在手机上打开 **更多 → 设置**，在电脑上从侧边栏打开 **设置**。进入 **外观 → 应用语言**，选择 **简体中文**。每台设备需单独设置语言。
@@ -73,6 +77,8 @@ El organizador, el titular de la suscripción y quien la consulta deben estar co
 [最新版](https://github.com/hetagdarchiev/Lumen/releases/latest)の **Assets** から端末に合うファイルをダウンロードします。Android 6 以降では APK をインストールし、Windows では EXE を起動します。macOS では ZIP を展開して `Lumen.app` を「アプリケーション」に移動します。Linux では `.tar.gz` を展開して `./Lumen/Lumen` を実行します。iPhone・iPad 向けには [iOS プロジェクト](../Lumen.iOS)のみを公開しています。Mac と Xcode での[ビルドと署名](BUILD.md#iphone)が必要です。
 
 **1.x から更新する前に**、すべての端末で **設定 → バックアップを保存** を選びます。旧版の JSON はパスワードなしで読めるため、安全な場所に保管してください。連携した端末をすべて更新します。Android では旧版を削除せずに上書きします。2.0 の初回起動時に端末の帳簿が暗号化され、旧版では開けなくなります。
+
+**Linux** · 2.0.1 に更新した後にサンプルしか表示されない場合は、以前のフォルダを残してください。[データの復元手順](LINUX.md)（英語）をご覧ください。
 
 ### 最初の設定
 
