@@ -170,6 +170,26 @@ The local files [Lumen-Guide-RU.txt](https://github.com/hetagdarchiev/Lumen/rele
 
 The SHA-256 digest of the local [SHA256SUMS.txt](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.1/SHA256SUMS.txt) before upload was `a86f9d8b49e2871d32b88f76ddb52fcdd6187d1b1033adc3faa542a5c2e28684`. The [download test](../.github/workflows/downloads.yml) uses this digest before checking each package.
 
+### Downloads and upgrades
+
+The checks used [the public 2.0.1 files](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1). On the local Windows test machine, an anonymous download of the Android APK, the guide, the component notices and the checksum list matched all four local originals. After publication as a preview, the packaged update checker continued to report the stable version, 1.3.0.
+
+All [eight download and upgrade jobs](https://github.com/hetagdarchiev/Lumen/actions/runs/52609261493) passed. They verified the checksum list and the downloaded package before launch. The six desktop packages completed **20 launches** of 2.0.1, including four with upgraded profiles. These launches are separate from the 547 checks above.
+
+| Platform | x64 | ARM64 | Fresh profile checks per package |
+| --- | --- | --- | --- |
+| Windows | [x64](https://github.com/hetagdarchiev/Lumen/actions/runs/52609261493/job/162794986784) | [ARM64](https://github.com/hetagdarchiev/Lumen/actions/runs/52609261493/job/162794986658) | Two launches, native window, encrypted journal, same key, clean close |
+| Linux | [x64](https://github.com/hetagdarchiev/Lumen/actions/runs/52609261493/job/162794986722) | [ARM64](https://github.com/hetagdarchiev/Lumen/actions/runs/52609261493/job/162794986945) | Four launches on X11, two empty profiles, different working directories, same key per profile, private file permissions |
+| macOS | [Intel](https://github.com/hetagdarchiev/Lumen/actions/runs/52609261493/job/162794986803) | [Apple Silicon](https://github.com/hetagdarchiev/Lumen/actions/runs/52609261493/job/162794987141) | Two launches, native window, encrypted journal and the same key |
+
+The [first Intel test](https://github.com/hetagdarchiev/Lumen/actions/runs/52607244725/job/162788071920) saw the first window and checked for the second only once, shortly after finding the pre-existing journal. The [updated check](../.github/scripts/launch.sh) waits for the specific process to show a window on each launch. The Intel runners still logged Skia shader compilation timeouts. [Apple Vision](../.github/scripts/check-mac-window.swift) detected at least two dashboard labels on both launches of the unchanged package, including on a [second Intel runner](https://github.com/hetagdarchiev/Lumen/actions/runs/52608062112/job/162790847655). On Apple Silicon, Vision also confirmed the dashboard on both launches. The visual check covers only the sample dashboard.
+
+A [separate Intel run](https://github.com/hetagdarchiev/Lumen/actions/runs/52610084498/job/162797775601) also reported shader timeouts. Its [window-only check](../.github/workflows/mac-preview.yml) captured the sample dashboard after the first and second launches. The two 1,250 × 848 PNG files matched byte for byte (SHA-256 `875780f76cbdaae1299aa6da0212647fb4c076e107cd6aef4d69c883d9028488`). The artwork, both chart lines, labels, navigation and buttons were visible in the saved window.
+
+[![The downloaded macOS app with a sample dashboard after launch](../Preview/verification/mac-intel.png)](../Preview/verification/mac-intel.png)
+
+The [upgrade check](../.github/scripts/UpgradeTests/Program.cs) downloaded 1.3.0 and 2.0.1 on [Windows x64](https://github.com/hetagdarchiev/Lumen/actions/runs/52609261493/job/162794986170) and [Linux x64](https://github.com/hetagdarchiev/Lumen/actions/runs/52609261493/job/162794986707). Each 1.3.0 journal contained a test profile, a 45.67 transaction, a 789.01 subscription and a completed task in addition to the samples. After each of two launches of 2.0.1, the decrypted copy of the journal matched the original byte for byte. The check also confirmed the profile name, transaction and subscription amounts, task state and reuse of the key on restart.
+
 ## Boundaries
 
 These checks use synthetic data. The two Android emulators ran with software rendering on a shared Windows host. Startup time varied with host load, especially when both were booting. The final two Android crash logs contained no Lumen crashes. These checks do not establish phone launch times, battery life, delivery timing on a particular carrier or router, or behavior under every manufacturer's background restrictions. Physical Android phones, a signed installation on iPhone or iPad, Face ID, actual store distribution, Windows publisher trust and Apple notarization remain outside this run. Keep independent backups. [Report an issue](https://github.com/hetagdarchiev/Lumen/issues/new?template=bug.yml) with invented records and no pairing keys, private files or QR images.
@@ -177,6 +197,8 @@ These checks use synthetic data. The two Android emulators ran with software ren
 ## Кратко по-русски
 
 Пройдено 547 проверок. Из них 534 выполнены локально. Ещё 11 проверяют обмен через HTTPS и WSS, две относятся к Linux. В число входят тесты журнала, сети, семейного доступа, сервера, интерфейса, нагрузки и интеграции с Windows. Снимки, повторы и ручные проверки в него не включены. В тесте на 20 000 записей повторное открытие и первый кадр без вывода окна заняли 1 095 мс, медиана переключения разделов составила 80 мс.
+
+На GitHub прошли [восемь проверок загрузки и обновления](https://github.com/hetagdarchiev/Lumen/actions/runs/52609261493). Шесть сборок для Windows, Linux и macOS на x64 и ARM64 запустили 20 раз. Четыре из этих запусков проверяли обновлённые профили. В Windows x64 и Linux x64 выполнено обновление с 1.3.0. После каждого из двух запусков 2.0.1 расшифрованная копия журнала побайтно совпала с исходной. На Mac с Intel первый тест преждевременно проверял наличие второго окна. После изменения проверки Vision распознала подписи при первом и повторном запуске на двух разных машинах. В журналах тестовых Mac с Intel остались сообщения о задержках при компиляции шейдеров Skia. В отдельной проверке на Intel [снимки окна](../Preview/verification/mac-intel.png) при первом и повторном запуске совпали побайтно. Фон, график, подписи и кнопки отображались полностью.
 
 В Linux на чистом профиле воспроизведена ошибка поиска журнала при первом запуске. После исправления приложение четыре раза успешно открыло окно в двух новых профилях. При смене папки запуска остались прежние данные и ключ. [Перенос журнала из старой версии](LINUX.md#ru).
 
