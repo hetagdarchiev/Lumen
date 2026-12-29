@@ -22,6 +22,7 @@ namespace Lumen.Droid;
 public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.App>
 {
     AndroidFamily? family;
+    View? privacyCover;
 
     protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
     {
@@ -32,6 +33,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.Ap
         NativeFeatures.ReadReceipt=OfflineOcr.Read;
         NativeFeatures.PrepareMobile=PrepareMobile;
         base.OnCreate(savedInstanceState);
+        InstallPrivacyCover();
         // Avalonia can reuse its existing main view after Android removes this
         // task from Recents. The vault was already opened, so PrepareMobile
         // will not run again. Reattach to the session before OnStart.
@@ -67,16 +69,51 @@ public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.Ap
         family?.Foreground(this);
     }
 
+    // Android's live Overview can keep an activity resumed while it is no
+    // longer on top. Suppressing task screenshots covers stored thumbnails,
+    // but that live surface also needs an opaque native view above Avalonia.
+    void InstallPrivacyCover()
+    {
+        var panel=new global::Android.Widget.FrameLayout(this)
+        {
+            Visibility=ViewStates.Gone, Clickable=true,
+            ImportantForAccessibility=ImportantForAccessibility.NoHideDescendants
+        };
+        panel.SetBackgroundColor(global::Android.Graphics.Color.Rgb(10,17,28));
+        var icon=new global::Android.Widget.ImageView(this);
+        icon.SetImageResource(Resource.Mipmap.lumen);
+        int size=(int)(64*(Resources?.DisplayMetrics?.Density??1f));
+        panel.AddView(icon,new global::Android.Widget.FrameLayout.LayoutParams(size,size,GravityFlags.Center));
+        AddContentView(panel,new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MatchParent,ViewGroup.LayoutParams.MatchParent));
+        privacyCover=panel;
+    }
+
+    void CoverPreview(bool hide)
+    {
+        if(privacyCover!=null)privacyCover.Visibility=hide?ViewStates.Visible:ViewStates.Gone;
+        if(hide)Window?.AddFlags(WindowManagerFlags.Secure);
+        else Window?.ClearFlags(WindowManagerFlags.Secure);
+    }
+
+    public override void OnTopResumedActivityChanged(bool isTopResumedActivity)
+    {
+        if(!System.OperatingSystem.IsAndroidVersionAtLeast(29))return;
+        if(!isTopResumedActivity)CoverPreview(true);
+        base.OnTopResumedActivityChanged(isTopResumedActivity);
+        if(isTopResumedActivity)CoverPreview(false);
+    }
+
     protected override void OnPause()
     {
-        Window?.AddFlags(WindowManagerFlags.Secure);
+        CoverPreview(true);
         base.OnPause();
     }
 
     protected override void OnResume()
     {
         base.OnResume();
-        Window?.ClearFlags(WindowManagerFlags.Secure);
+        if(!System.OperatingSystem.IsAndroidVersionAtLeast(29))CoverPreview(false);
     }
 
     protected override void OnStop()
