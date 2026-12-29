@@ -5,81 +5,95 @@
 <h1 align="center"><img src="Lumen/Assets/mark.png" width="32" alt=""> Lumen</h1>
 
 <p align="center">
-  <b>Track expenses and see what your subscriptions cost each month and year.</b><br>
-  Sync over Wi-Fi and choose which subscriptions your family can see.
+  <b>See what you can spend until payday and which subscriptions renew next.</b><br>
+  Track money offline. Share a family budget and keep your own spending private.
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Android.apk">Android&nbsp;APK</a></b> ·
-  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Windows-x64.exe">Windows&nbsp;x64</a></b> ·
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Android.apk">Android&nbsp;APK</a></b> ·
+  <b><a href="https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Windows-x64.exe">Windows&nbsp;x64</a></b> ·
   <b><a href="#downloads">macOS&nbsp;&amp;&nbsp;Linux</a></b> ·
-  <a href="https://github.com/hetagdarchiev/Lumen/releases/latest">All&nbsp;downloads</a>
+  <a href="https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.0">All&nbsp;downloads</a>
 </p>
-
-![Lumen showing income and expense trends on desktop and a list of upcoming subscription renewals on a phone. All figures are sample data.](Preview/en/overview.png)
-
-Lumen is an offline personal finance app for Android, Windows, macOS and Linux. It saves your entries on your device. Try it with sample data. No account or bank connection is required.
-
-## Downloads
-
-| Platform | Lumen 1.3.0 | Getting started |
-| --- | --- | --- |
-| Android 6+ | [Signed APK](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Android.apk) | Open the APK on your phone. This build is distributed outside the Play Store. |
-| Windows | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Windows-x64.exe) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Windows-arm64.exe) | Run the EXE. Most PCs use x64. The .NET runtime is included. |
-| macOS | [Apple silicon](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-macOS-Apple-Silicon.zip) · [Intel](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-macOS-Intel.zip) | Unzip and move `Lumen.app` to Applications. |
-| Linux | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Linux-x64.tar.gz) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/Lumen-1.3.0-Linux-arm64.tar.gz) | Extract and run `./Lumen/Lumen`. Requires glibc and X11 or XWayland. |
-| iPhone & iPad | [Source project only](Lumen.iOS) | Requires a Mac, Xcode and Apple signing. [Build instructions in Russian](docs/BUILD.md#iphone). |
-
-[Verify the SHA-256 checksums](https://github.com/hetagdarchiev/Lumen/releases/download/v1.3.0/SHA256SUMS.txt) · [Release notes](https://github.com/hetagdarchiev/Lumen/releases/tag/v1.3.0)
-
-The Windows executable has no publisher signature. The macOS app has no Developer ID signature or Apple notarization. Your system may warn you or block launch. Before updating, save a backup and update all linked devices.
-
-## Try it with one subscription
-
-1. Open **Subscriptions** (**Subs** on a phone). Compare the monthly and yearly totals, then check which renewal is due next.
-2. When you're ready to use your own data, choose **Settings → Remove examples**. On a phone, find Settings under **More**. Pick a currency in **My profile**.
-3. Add a yearly plan that costs $120. Lumen counts it as $10 per month. Choose **Renew**, **Cancel** or **Decide** and set a reminder. On mobile, enable notifications in **Settings → Reminders**.
-4. Pay or cancel with the provider. After paying, choose **Record renewal** to advance the date and optionally log the expense.
 
 <p align="center">
-  <img src="Preview/en/subscriptions.png" width="30%" alt="Subscription totals, billing periods and renewal decisions">
-  <img src="Preview/en/analytics.png" width="30%" alt="Income and expenses over 12 months with a category breakdown">
-  <img src="Preview/en/calendar.png" width="30%" alt="Calendar with transactions, tasks and subscription dates">
+  <img src="Preview/v2/en/overview.png" width="73%" alt="Lumen desktop with the spendable daily balance, bills, income, expenses and tasks">
+  <img src="Preview/v2/en/bills.png" width="22%" alt="Phone showing monthly and annual subscription costs and the next renewal">
 </p>
 
-Log income and purchases, compare spending by category, and see bills alongside your [to-do list](Preview/en/tasks.png) in the calendar. Switch languages under **Settings → Appearance → App language**. Each device remembers its own choice.
+Lumen is a personal finance app for phones and computers. Start with the sample journal or use your own data. No account or browser required. The interface is available in English, Russian, Spanish, Simplified Chinese and Japanese.
+
+<a id="downloads"></a>
+
+## Download Lumen 2.0.0
+
+> **Updating from 1.x?** In the old version, choose **Settings → Save backup** on each device. Store the unencrypted JSON privately. Update all linked devices. On first launch, 2.0 encrypts your local journal. Older versions cannot open the new format.
+
+| Platform | Download | Installation |
+| --- | --- | --- |
+| Android 6+ | [Signed APK](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Android.apk) | Open the APK in Files. To update, install over the existing app. |
+| Windows 10 (2004)+ | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Windows-x64.exe) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Windows-arm64.exe) | Run the EXE. Most Intel and AMD PCs use x64. |
+| macOS | [Apple Silicon](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-macOS-Apple-Silicon.zip) · [Intel](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-macOS-Intel.zip) | Unzip and move `Lumen.app` to Applications. |
+| Linux | [x64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Linux-x64.tar.gz) · [ARM64](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/Lumen-2.0.0-Linux-arm64.tar.gz) | Extract and run `./Lumen/Lumen`. Requires glibc and X11 or XWayland. |
+| iPhone & iPad | [Source + widget](Lumen.iOS) | Requires [Xcode and Apple signing](docs/BUILD.md#iphone). No signed IPA is available. |
+
+[SHA-256 checksums](https://github.com/hetagdarchiev/Lumen/releases/download/v2.0.0/SHA256SUMS.txt) · [Release notes](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.0) · [Verification report](docs/TESTING.md)
+
+Desktop downloads include .NET. Windows has no Authenticode publisher signature. The macOS app has no Developer ID signature or Apple notarization. Your system may warn you or block launch.
+
+## Start with one payday and one bill
+
+1. **Open Settings.** On a phone, find it under **More**. Choose **Remove examples** when you are ready. Set your currency and payday in **My profile**. Changing the currency does not convert amounts.
+2. **Open [Plan](Preview/v2/en/plan.png).** Give each [wallet](Preview/v2/en/wallets.png) an opening balance, set a category budget and add recurring income or expenses. Transfers between your own wallets don't count as spending. Tap [Until payday](Preview/v2/en/payday.png) to see how bills, debts and savings goals affect your daily estimate.
+3. **Tap + → Scan receipt.** Choose a photo and check the merchant, total, date, category and wallet before saving. Text recognition runs on the device. Windows needs an OCR language pack or Tesseract. On Linux and macOS install Tesseract with the receipt language. You can also paste text.
+4. **Open [Subscriptions](Preview/v2/en/subscriptions.png).** A $120 yearly plan adds $10 to your monthly average. Choose **Renew**, **Cancel** or **Decide**. On a phone, enable **Settings → Reminders → Turn notifications on**. Manage actual payments and cancellations with the provider. After paying, choose **Record renewal** to move the date forward and optionally add an expense.
+
+Explore [spending by category](Preview/v2/en/insights.png) or open the [calendar](Preview/v2/en/calendar.png) to see transactions, bills and [tasks](Preview/v2/en/tasks.png) together. In **Appearance**, reorder or hide [home cards](Preview/v2/en/home.png), choose a wallpaper, change the accent or switch to AMOLED.
 
 ## Share a plan with family
 
-For example, share **Spotify Family** so another member can update its price or renewal date. Leave your individual music plan private. Your transactions, notes, tasks and reminders stay out of the family list. Another member’s plan never counts towards your spending.
+Share **Spotify Family** and keep your individual music plan private. Split the exact charge, select who paid and track repayments. The family has a separate shopping list and monthly budget. Personal transactions, notes and tasks stay out of the family view.
 
-1. Connect both phones to the same Wi-Fi. On one phone, open **Subs → Family → Create a family**. No computer is needed.
-2. Select **Invite a member**, enter a name and tap **Get code**. Send the **F1** invitation privately to one person. Create a separate invitation for each device.
-3. On the other phone, paste the full invitation under **Subs → Family** and tap **Connect**. On the owner's device, use **Choose subscriptions** to select what to share. Sample entries can't be shared.
+<p align="center">
+  <img src="Preview/v2/en/split.png" width="30%" alt="Payer and individual shares including rounding">
+  <img src="Preview/v2/en/shopping.png" width="30%" alt="Shared shopping list with a completed item">
+  <img src="Preview/v2/en/budget.png" width="30%" alt="Monthly family budget with spending and remaining balance">
+</p>
 
-[See the family list](Preview/family-en.png) · [Edit a shared renewal](Preview/edit-en.png)
+1. On the first phone, open **Subs → Family → Create a family → Invite a member**. Choose **View only** (default) or **Can edit**. Create a separate **F1** invitation for each device.
+2. On the other phone, open **Subs → Family**. Scan the QR code or paste the entire invitation. Review it and tap **Connect**. Both phones should be on the same Wi-Fi network. No PC is needed.
+3. On the owner's device, tap **Choose subscriptions**. Select only the plans you want to share. In [Family](Preview/v2/en/family.png), the organizer can change permissions, review activity and revoke access.
 
-The organizer, owner and editor need to be reachable on the same local network. On Android, select **Enable** in the Family screen and allow notifications to keep sharing with the screen locked. Reopen Lumen after a reboot or force stop. Battery restrictions can interrupt the connection. On other platforms, keep the app open.
+The organizer needs to be reachable. For a shared subscription its owner also needs to be online. On Android, enable background sharing in **Family** and allow notifications to stay connected with the screen locked. Reopen after reboot or force stop. Battery restrictions may interrupt sharing. On iPhone, keep the app open during sync.
 
-> **Use only F1 invitations for family members.** The personal sync code gives access to your entire ledger.
+## Sync your own devices
 
-## Sync your own phone and computer
+**Personal pairing gives access to your entire journal.** Only give family members an F1 or F2 invitation. Keep all codes and QR screenshots private.
 
-On your computer, open **Settings → Sync → Create code on this PC**. Copy the full code to **More → Sync** on your phone and tap **Connect**. Try adding a task. With both apps open on the same home network, it should appear on the other device within seconds.
+| Connection | Setup | Availability |
+| --- | --- | --- |
+| Computer ↔ phone on your home network | On the computer, open **Settings → Sync → Create code on this PC**. On the phone, use **More → Sync → Scan QR code** or enter the full code. Check it and tap **Connect**. | Keep both apps open. Edits made offline merge on reconnect. |
+| Personal devices on different networks | Use **Settings → Over the internet** and an **L2** code on your own [HTTPS relay](docs/RELAY.md). | The relay keeps an encrypted copy. Devices can connect at different times. |
+| Family on different networks | Choose **Over the internet** in the family invitation to get an **F2** code. | The same live sharing rules apply. The relay forwards messages without keeping a family journal. |
 
-You can keep working offline. Changes merge when both apps reconnect on the local network. Sync also propagates deletions. Transfers use TLS. Lumen stores local data and JSON backups without app-level encryption. Keep a separate backup via **Settings → Save backup**.
+Internet sync is optional. No server is configured by default. Local connections use TLS. Deletions sync too. When two devices edit the same record, the later edit wins. Deletion takes priority over a late edit.
 
-## Feedback
+## Lock and back up your journal
 
-If Lumen helped you catch a renewal, consider giving the project a **★ Star** at the top of this page.
+- In **Settings → Security**, set a PIN of at least six digits or a password of at least ten characters. Enable biometric unlock on supported phones. There is no password reset service.
+- Lumen encrypts local records. Windows, Android and iOS use system key protection. **On macOS and Linux, without an app passcode the key is stored beside the data.**
+- Use **Settings → Save backup** for an encrypted `.lumen` file with its own password. Keep the password separately. Import merges your personal journal and profile. Family boards, pairing credentials and local settings are excluded. Plain JSON exports and calendar files are readable without a password.
+- On desktop, press **Ctrl+N** for an expense, **Ctrl+T** for a task or **Ctrl+L** to lock a protected journal. Use **⌘** on Mac. Windows offers tray and startup options. Phone widgets and shortcuts open quick actions after unlocking.
 
-[Report a bug](https://github.com/hetagdarchiev/Lumen/issues/new?template=bug.yml) · [Suggest a feature](https://github.com/hetagdarchiev/Lumen/issues/new?template=feature.yml)
+## Feedback and development
 
-Write in any language. Issues are public, so use made-up examples and keep backups, pairing codes and QR codes private.
+If Lumen helped you catch a renewal or share a bill, consider giving it a **★ Star** on GitHub.
 
-## Run from source
+[Report a bug](https://github.com/hetagdarchiev/Lumen/issues/new?template=bug.yml) · [Request a feature](https://github.com/hetagdarchiev/Lumen/issues/new?template=feature.yml)
 
-The mobile and desktop apps share a C# and Avalonia codebase. Install .NET SDK 9.0.203 as specified in [global.json](global.json), then run the desktop app.
+Write in any language. Issues are public. Use made-up examples and keep receipts, backups, server credentials and pairing codes private.
+
+The native apps share a C# and Avalonia codebase. Install .NET SDK 10.0.405 as pinned in [global.json](global.json), then run the desktop app.
 
 ```sh
 git clone https://github.com/hetagdarchiev/Lumen.git
@@ -87,4 +101,4 @@ cd Lumen
 dotnet run --project Lumen.Desktop -c Release
 ```
 
-[Build and test guide (RU)](docs/BUILD.md) · [CI checks](https://github.com/hetagdarchiev/Lumen/actions/workflows/checks.yml) · [Sync code](Lumen/Sync) · [Translations](Lumen/Localization) · [Third-party notices](THIRD-PARTY-NOTICES.txt)
+[Build and test (RU)](docs/BUILD.md) · [CI checks](https://github.com/hetagdarchiev/Lumen/actions/workflows/checks.yml) · [LAN sync](Lumen/Sync) · [Optional relay](Lumen.Relay) · [Translations](Lumen/Localization) · [Third-party notices](THIRD-PARTY-NOTICES.txt)
