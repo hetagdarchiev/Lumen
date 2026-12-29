@@ -1,0 +1,172 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+        D00000000000000000000001 = {
+            isa = PBXProject;
+            attributes = { BuildIndependentTargetsInParallel = YES; };
+            buildConfigurationList = D00000000000000000000002;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = en;
+            hasScannedForEncodings = 0;
+            knownRegions = (en, Base);
+            mainGroup = D00000000000000000000004;
+            productRefGroup = D00000000000000000000005;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (A00000000000000000000001, B00000000000000000000001);
+        };
+        D00000000000000000000002 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (D00000000000000000000003);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Debug;
+        };
+        D00000000000000000000003 = {
+            isa = XCBuildConfiguration;
+            name = Debug;
+            buildSettings = {
+                CLANG_ENABLE_MODULES = YES;
+                GENERATE_INFOPLIST_FILE = YES;
+                IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+                ONLY_ACTIVE_ARCH = YES;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SDKROOT = iphoneos;
+                SUPPORTED_PLATFORMS = iphonesimulator;
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = 1;
+            };
+        };
+        D00000000000000000000004 = {
+            isa = PBXGroup;
+            children = (A00000000000000000000004, B00000000000000000000004, D00000000000000000000005);
+            sourceTree = "<group>";
+        };
+        D00000000000000000000005 = {
+            isa = PBXGroup;
+            children = (A00000000000000000000005, B00000000000000000000005);
+            name = Products;
+            sourceTree = "<group>";
+        };
+        D00000000000000000000006 = {
+            isa = PBXContainerItemProxy;
+            containerPortal = D00000000000000000000001;
+            proxyType = 1;
+            remoteGlobalIDString = A00000000000000000000001;
+            remoteInfo = WidgetLinks;
+        };
+        D00000000000000000000007 = {
+            isa = PBXTargetDependency;
+            target = A00000000000000000000001;
+            targetProxy = D00000000000000000000006;
+        };
+        A00000000000000000000001 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = A00000000000000000000002;
+            buildPhases = (A00000000000000000000006, A00000000000000000000008);
+            buildRules = ();
+            dependencies = ();
+            name = WidgetLinks;
+            productName = WidgetLinks;
+            productReference = A00000000000000000000005;
+            productType = "com.apple.product-type.application";
+        };
+        A00000000000000000000002 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (A00000000000000000000003);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Debug;
+        };
+        A00000000000000000000003 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                PRODUCT_BUNDLE_IDENTIFIER = app.lumen.tests.widgetlinks;
+                INFOPLIST_KEY_CFBundleDisplayName = "Widget Links";
+                INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+                INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+            };
+            name = Debug;
+        };
+        A00000000000000000000004 = {
+            isa = PBXFileReference;
+            lastKnownFileType = sourcecode.swift;
+            path = "widget-links.swift";
+            sourceTree = "<group>";
+        };
+        A00000000000000000000005 = {
+            isa = PBXFileReference;
+            explicitFileType = wrapper.application;
+            includeInIndex = 0;
+            path = WidgetLinks.app;
+            sourceTree = BUILT_PRODUCTS_DIR;
+        };
+        A00000000000000000000006 = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (A00000000000000000000007);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        A00000000000000000000007 = { isa = PBXBuildFile; fileRef = A00000000000000000000004; };
+        A00000000000000000000008 = {
+            isa = PBXFrameworksBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        B00000000000000000000001 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = B00000000000000000000002;
+            buildPhases = (B00000000000000000000006, B00000000000000000000008);
+            buildRules = ();
+            dependencies = (D00000000000000000000007);
+            name = LinkTests;
+            productName = LinkTests;
+            productReference = B00000000000000000000005;
+            productType = "com.apple.product-type.bundle.ui-testing";
+        };
+        B00000000000000000000002 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (B00000000000000000000003);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Debug;
+        };
+        B00000000000000000000003 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                PRODUCT_BUNDLE_IDENTIFIER = app.lumen.tests.linktests;
+                TEST_TARGET_NAME = WidgetLinks;
+            };
+            name = Debug;
+        };
+        B00000000000000000000004 = {
+            isa = PBXFileReference;
+            lastKnownFileType = sourcecode.swift;
+            path = "test-links.swift";
+            sourceTree = "<group>";
+        };
+        B00000000000000000000005 = {
+            isa = PBXFileReference;
+            explicitFileType = wrapper.cfbundle;
+            includeInIndex = 0;
+            path = LinkTests.xctest;
+            sourceTree = BUILT_PRODUCTS_DIR;
+        };
+        B00000000000000000000006 = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (B00000000000000000000007);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        B00000000000000000000007 = { isa = PBXBuildFile; fileRef = B00000000000000000000004; };
+        B00000000000000000000008 = {
+            isa = PBXFrameworksBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+    };
+    rootObject = D00000000000000000000001;
+}

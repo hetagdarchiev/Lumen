@@ -12,21 +12,16 @@ struct WidgetLinkTest: App {
 
 struct LinkView: View {
     @Environment(\.openURL) private var openURL
-    @State private var sent = false
-    @State private var status = "Launching Lumen"
+    @State private var status = "Open Lumen"
 
     var body: some View {
-        Text(status).onAppear {
-            guard !sent else { return }
-            sent = true
+        Button(status) {
             let actions = CommandLine.arguments.filter { ["task", "expense"].contains($0) }
             guard actions.count == 1, let action = actions.first,
                   let link = URL(string: "lumen-personal://quick/" + action)
             else { status = "Unknown test action"; return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                openURL(link) { accepted in
-                    status = accepted ? "Sent" : "Lumen could not open the link"
-                }
+            openURL(link) { accepted in
+                status = accepted ? "Sent" : "Lumen could not open the link"
             }
         }
     }

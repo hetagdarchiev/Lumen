@@ -89,9 +89,6 @@ jobs:
           name: Lumen-iOS-Unsigned
           path: Lumen-iOS-Unsigned.zip
           if-no-files-found: error
-      - name: Build the SwiftUI test sender and screen checks
-        if: matrix.target == 'simulator'
-        run: bash .github/scripts/build-link-test.sh
       - name: Start an iPhone simulator
         if: matrix.target == 'simulator'
         run: |
@@ -103,6 +100,9 @@ jobs:
           print(next((d for d in reversed(phones) if d["name"]=="iPhone 17"), phones[-1])["udid"])')
           echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
+      - name: Build the SwiftUI sender, UI tests and screen checks
+        if: matrix.target == 'simulator'
+        run: bash .github/scripts/build-link-test.sh
       - name: Check the dashboard and warm and cold widget links
         if: matrix.target == 'simulator'
         timeout-minutes: 25
@@ -111,7 +111,15 @@ jobs:
           app="Lumen.iOS/bin/Debug/net10.0-ios/$SIM_RID/Lumen.iOS.app"
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" "$app"
-          xcrun simctl install "$DEVICE" "$RUNNER_TEMP/WidgetLinks.app"
+          handoff() {
+            if ! xcodebuild -project .github/scripts/Links.xcodeproj -scheme Links \
+              -configuration Debug -destination "id=$DEVICE" -parallel-testing-enabled NO \
+              -derivedDataPath "$RUNNER_TEMP/link-tests" -only-testing:"LinkTests/LinkTests/test$1" \
+              test-without-building; then
+              xcrun simctl io "$DEVICE" screenshot "ios-failure.png" || true
+              return 1
+            fi
+          }
           screen() {
             local name=$1
             shift
@@ -128,11 +136,11 @@ jobs:
           echo "$launched"
           pid=${launched##* }
           screen ios-home "Overview" "Income"
-          xcrun simctl launch --terminate-running-process "$DEVICE" app.lumen.tests.widgetlinks task
+          handoff Task
           screen ios-task "New task"
           xcrun simctl terminate "$DEVICE" app.lumen.personal
           pid=
-          xcrun simctl launch --terminate-running-process "$DEVICE" app.lumen.tests.widgetlinks expense
+          handoff Expense
           screen ios-cold "New transaction"
       - name: Shut down the simulator
         if: always() && env.DEVICE != ''
