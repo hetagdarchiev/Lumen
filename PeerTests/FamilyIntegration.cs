@@ -157,7 +157,7 @@ internal static class FamilyIntegration
             left.Link.Bound && right.Link.Bound && left.Link.Code == leftCode && right.Link.Code == rightCode);
         await Task.WhenAll(alice.Restart(), bob.Restart());
         await Wait("all devices restore persisted approvals and reconnect without re-entry", () =>
-            devices.All(d => d.Board.IsShared(d.ShareId) && d.Board.Others.Count == 2) &&
+            devices.All(d => d.Board.IsShared(d.ShareId) && d.Board.Others.Count == 2 && d.Board.CanEdit) &&
             left.Link.Connected && right.Link.Connected);
         Check(alice.Subscription.Name == changed.Name && alice.Db.Profile.Currency == "EUR" &&
               bob.Db.Snapshot() == bob.Original && owner.Db.Snapshot() == owner.Original,
@@ -219,8 +219,9 @@ internal static class FamilyIntegration
         var before = guest.Board.Others.Single();
         var privateGuestData = guest.Db.Snapshot();
         bool Hidden() => !seat.Link.Connected && !client.Link.Connected &&
-            owner.Board.Others.Count == 0 && guest.Board.Others.Count == 0;
+            owner.Board.Others.Count == 0 && guest.Board.Others.Count == 0 && !guest.Board.CanEdit;
         bool Restored() => seat.Link.Connected && seat.Link.Bound && client.Link.Connected &&
+            guest.Board.Home?.People.Length == 2 && guest.Board.CanEdit &&
             seat.Link.Code == invite && owner.Hub.GroupId == group &&
             owner.Board.Others.Any(x => x.Owner == seat.Id && x.Value.Name == guest.Subscription.Name) &&
             guest.Board.Others.Any(x => x.Owner == FamilyHub.Organiser && x.Value.Id == before.Value.Id);
@@ -240,6 +241,7 @@ internal static class FamilyIntegration
 
         owner.Hub.Wake();
         await Wait("organiser wakes and restores the bound guest without another invitation", Restored);
+        Check(guest.Board.Seat == seat.Id, "reconnected role belongs to the original guest");
         var restored = guest.Board.Others.Single();
         var edit = restored.Value.Copy();
         edit.Amount = 735.70m;
