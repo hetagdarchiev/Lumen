@@ -172,7 +172,7 @@ The SHA-256 digest of the local [SHA256SUMS.txt](https://github.com/hetagdarchie
 
 ### Downloads and upgrades
 
-The checks used [the public 2.0.1 files](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1). On the local Windows test machine, an anonymous download of the Android APK, the guide, the component notices and the checksum list matched all four local originals. After publication as a preview, the packaged update checker continued to report the stable version, 1.3.0.
+The checks used [the public 2.0.1 files](https://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1). On the local Windows test machine, an anonymous download of the Android APK, the guide, the component notices and the checksum list matched all four local originals. While 2.0.1 was a preview, the packaged update checker reported the stable version, 1.3.0. After promotion it reported **2.0.1** using the same [public release URL](https://github.com/hetagdarchiev/Lumen/releases/latest). GitHub’s public release metadata, URLs, sizes and SHA-256 digests matched all ten files.
 
 All [eight download and upgrade jobs](https://github.com/hetagdarchiev/Lumen/actions/runs/52609261493) passed. They verified the checksum list and the downloaded package before launch. The six desktop packages completed **20 launches** of 2.0.1, including four with upgraded profiles. These launches are separate from the 547 checks above.
 
@@ -197,6 +197,8 @@ These checks use synthetic data. The two Android emulators ran with software ren
 ## Кратко по-русски
 
 Пройдено 547 проверок. Из них 534 выполнены локально. Ещё 11 проверяют обмен через HTTPS и WSS, две относятся к Linux. В число входят тесты журнала, сети, семейного доступа, сервера, интерфейса, нагрузки и интеграции с Windows. Снимки, повторы и ручные проверки в него не включены. В тесте на 20 000 записей повторное открытие и первый кадр без вывода окна заняли 1 095 мс, медиана переключения разделов составила 80 мс.
+
+До публикации стабильной версии встроенная проверка обновлений показывала 1.3.0, после публикации — 2.0.1. Размеры и контрольные суммы всех десяти файлов выпуска совпали с локальными оригиналами.
 
 На GitHub прошли [восемь проверок загрузки и обновления](https://github.com/hetagdarchiev/Lumen/actions/runs/52609261493). Шесть сборок для Windows, Linux и macOS на x64 и ARM64 запустили 20 раз. Четыре из этих запусков проверяли обновлённые профили. В Windows x64 и Linux x64 выполнено обновление с 1.3.0. После каждого из двух запусков 2.0.1 расшифрованная копия журнала побайтно совпала с исходной. На Mac с Intel первый тест преждевременно проверял наличие второго окна. После изменения проверки Vision распознала подписи при первом и повторном запуске на двух разных машинах. В журналах тестовых Mac с Intel остались сообщения о задержках при компиляции шейдеров Skia. В отдельной проверке на Intel [снимки окна](../Preview/verification/mac-intel.png) при первом и повторном запуске совпали побайтно. Фон, график, подписи и кнопки отображались полностью.
 
