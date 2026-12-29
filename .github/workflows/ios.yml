@@ -89,7 +89,7 @@ jobs:
           name: Lumen-iOS-Unsigned
           path: Lumen-iOS-Unsigned.zip
           if-no-files-found: error
-      - name: Start an iPhone simulator
+      - name: Select an available iPhone simulator
         if: matrix.target == 'simulator'
         run: |
           set -euo pipefail
@@ -99,7 +99,6 @@ jobs:
           phones=[d for runtime,items in devices.items() if ".iOS-" in runtime for d in items if d["name"].startswith("iPhone")]
           print(next((d for d in reversed(phones) if d["name"]=="iPhone 17"), phones[-1])["udid"])')
           echo "DEVICE=$device" >> "$GITHUB_ENV"
-          xcrun simctl boot "$device"
       - name: Build the SwiftUI sender, UI tests and screen checks
         if: matrix.target == 'simulator'
         run: bash .github/scripts/build-link-test.sh
@@ -109,6 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           app="Lumen.iOS/bin/Debug/net10.0-ios/$SIM_RID/Lumen.iOS.app"
+          xcrun simctl boot "$DEVICE"
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" "$app"
           handoff() {
@@ -136,12 +136,15 @@ jobs:
           echo "$launched"
           pid=${launched##* }
           screen ios-home "Overview" "Income"
+          # Collect both pieces of evidence even if one title was not visible.
+          result=0
           handoff Task
-          screen ios-task "New task"
+          screen ios-task "New task" "Priority" || result=1
           xcrun simctl terminate "$DEVICE" app.lumen.personal
           pid=
           handoff Expense
-          screen ios-cold "New transaction"
+          screen ios-cold "New transaction" "Expense" || result=1
+          exit "$result"
       - name: Shut down the simulator
         if: always() && env.DEVICE != ''
         timeout-minutes: 2

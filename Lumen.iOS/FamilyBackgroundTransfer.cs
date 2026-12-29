@@ -13,7 +13,8 @@ sealed class FamilyBackgroundTransfer : IDisposable
 {
     static readonly TimeSpan Limit = TimeSpan.FromSeconds(7);
     readonly NSObject[] observers;
-    bool requested;
+    bool requested, wasInBackground;
+    ResumeSurface? surface;
     Action? finish;
     readonly List<UIView> covers=new();
 
@@ -39,6 +40,7 @@ sealed class FamilyBackgroundTransfer : IDisposable
             }),
             UIApplication.Notifications.ObserveDidEnterBackground((sender,args)=>
             {
+                wasInBackground = true;
                 NativeFeatures.Background();
                 TryBegin(sender,args);
             }),
@@ -47,6 +49,9 @@ sealed class FamilyBackgroundTransfer : IDisposable
             {
                 finish?.Invoke();
                 requested = false;
+                if (wasInBackground && NativeFeatures.Root is { } root)
+                    (surface ??= new ResumeSurface()).Refresh(root);
+                wasInBackground = false;
                 NativeFeatures.Foreground();
                 foreach(var cover in covers){cover.RemoveFromSuperview();cover.Dispose();}
                 covers.Clear();
