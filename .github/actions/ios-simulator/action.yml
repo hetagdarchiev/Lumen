@@ -1,0 +1,77 @@
+name: Check Lumen on an iPhone simulator
+description: Exercise the dashboard and warm and cold shortcuts on a matching simulator
+inputs:
+  app:
+    description: Path to the built Lumen.iOS.app
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Select an available iPhone simulator
+      shell: bash
+      run: |
+        set -euo pipefail
+        device=$(xcrun simctl list devices available -j | python3 -c '
+        import json,sys
+        devices=json.load(sys.stdin)["devices"]
+        phones=[d for runtime,items in devices.items() if ".iOS-" in runtime for d in items if d["name"].startswith("iPhone")]
+        print(next((d for d in reversed(phones) if d["name"]=="iPhone 17"), phones[-1])["udid"])')
+        echo "DEVICE=$device" >> "$GITHUB_ENV"
+    - name: Build the SwiftUI sender, UI tests and screen checks
+      shell: bash
+      run: bash .github/scripts/build-link-test.sh
+    - name: Check the dashboard and warm and cold widget links
+      env:
+        APP_PATH: ${{ inputs.app }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        app="$APP_PATH"
+        test -s "$app/Info.plist"
+        xcrun simctl boot "$DEVICE"
+        xcrun simctl bootstatus "$DEVICE" -b
+        xcrun simctl install "$DEVICE" "$app"
+        handoff() {
+          if ! xcodebuild -project .github/scripts/Links.xcodeproj -scheme Links \
+            -configuration Debug -destination "id=$DEVICE" -parallel-testing-enabled NO \
+            -derivedDataPath "$RUNNER_TEMP/link-tests" -only-testing:"LinkTests/LinkTests/test$1" \
+            test-without-building; then
+            xcrun simctl io "$DEVICE" screenshot "ios-failure.png" || true
+            return 1
+          fi
+        }
+        screen() {
+          local name=$1
+          shift
+          for attempt in {1..12}; do
+            sleep 5
+            if [[ -n "${pid:-}" ]]; then kill -0 "$pid"; fi
+            xcrun simctl io "$DEVICE" screenshot "$name.png"
+            if "$RUNNER_TEMP/check-screen" "$name.png" "$@"; then return 0; fi
+          done
+          echo "Expected interface did not appear"
+          return 1
+        }
+        launched=$(xcrun simctl launch "$DEVICE" app.lumen.personal -AppleLanguages '(en)' -AppleLocale en_US)
+        echo "$launched"
+        pid=${launched##* }
+        screen ios-home "Overview" "Income"
+        # Collect both pieces of evidence even if one title was not visible.
+        result=0
+        handoff Task
+        screen ios-task "New task" "Priority" || result=1
+        xcrun simctl terminate "$DEVICE" app.lumen.personal
+        pid=
+        handoff Expense
+        screen ios-cold "New transaction" "Expense" || result=1
+        exit "$result"
+    - name: Shut down the simulator
+      if: always() && env.DEVICE != ''
+      shell: bash
+      run: xcrun simctl shutdown "$DEVICE" || true
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: Lumen-iOS-Screens
+        path: ios-*.png
+        if-no-files-found: ignore

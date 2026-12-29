@@ -10,6 +10,11 @@ on:
         description: SHA-256 of the local SHA256SUMS.txt before uploading
         type: string
         required: true
+      apple_silicon:
+        description: Apple Silicon host for the downloaded macOS app
+        type: choice
+        options: [macos-26, macos-15]
+        default: macos-26
 
 permissions:
   contents: read
@@ -32,7 +37,7 @@ jobs:
             package: Windows-arm64.exe
           - os: macos-26-intel
             package: macOS-Intel.zip
-          - os: macos-26
+          - os: ${{ inputs.apple_silicon == 'macos-15' && 'macos-15' || 'macos-26' }}
             package: macOS-Apple-Silicon.zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -87,7 +92,14 @@ jobs:
           xvfb-run -a bash .github/scripts/launch.sh download default
       - name: macOS launch and reopen
         if: runner.os == 'macOS'
+        env:
+          PLATFORM: ${{ matrix.package }}
         run: |
+          case "$PLATFORM" in
+            macOS-Apple-Silicon.zip) test "$(uname -m)" = arm64 ;;
+            macOS-Intel.zip) test "$(uname -m)" = x86_64 ;;
+            *) exit 1 ;;
+          esac
           ditto -x -k Lumen.zip .
           plutil -lint Lumen.app/Contents/Info.plist
           bash .github/scripts/launch.sh
