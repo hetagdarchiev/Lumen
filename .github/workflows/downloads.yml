@@ -32,7 +32,7 @@ jobs:
             package: Windows-arm64.exe
           - os: macos-26-intel
             package: macOS-Intel.zip
-          - os: macos-15
+          - os: macos-26
             package: macOS-Apple-Silicon.zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -91,3 +91,56 @@ jobs:
           ditto -x -k Lumen.zip .
           plutil -lint Lumen.app/Contents/Info.plist
           bash .github/scripts/launch.sh
+
+  upgrade:
+    if: github.ref == 'refs/heads/main'
+    name: 1.3.0 upgrade · ${{ matrix.package }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            package: Linux-x64.tar.gz
+          - os: windows-latest
+            package: Windows-x64.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Get the previous stable release
+        env:
+          VERSION: '1.3.0'
+          EXPECTED_HASH: '5cdde3dd909e2ad849d82f1c0430b2f908abf90293c486423dc9d6a8975b1fb1'
+          PLATFORM: ${{ matrix.package }}
+        shell: bash
+        run: |
+          mkdir legacy candidate
+          cd legacy
+          node ../.github/scripts/download.mjs
+      - name: Get the candidate release
+        env:
+          VERSION: ${{ inputs.version }}
+          EXPECTED_HASH: ${{ inputs.manifest_sha256 }}
+          PLATFORM: ${{ matrix.package }}
+        working-directory: candidate
+        run: node ../.github/scripts/download.mjs
+      - name: Build the isolated upgrade check
+        run: dotnet build .github/scripts/UpgradeTests -c Release
+      - name: Upgrade on Windows
+        if: runner.os == 'Windows'
+        run: dotnet .github/scripts/UpgradeTests/bin/Release/net10.0/UpgradeTests.dll
+      - name: Upgrade on Linux
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v xvfb-run || ! command -v xauth; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends xvfb xauth libice6 libsm6 libfontconfig1
+          fi
+          tar -xzf legacy/Lumen.tar.gz -C legacy
+          tar -xzf candidate/Lumen.tar.gz -C candidate
+          xvfb-run -a dotnet .github/scripts/UpgradeTests/bin/Release/net10.0/UpgradeTests.dll

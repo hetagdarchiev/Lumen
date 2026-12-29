@@ -144,19 +144,26 @@ public sealed partial class LumenView
         }
         Modal(Tr("Синхронизация"),body);
     }
+    static FilePickerSaveOptions ExportOptions(string ext,DateTime day,bool android)
+    {
+        var (label,mime,uti)=ext switch {
+            "ics"=>(Tr("Календарь"),"text/calendar","com.apple.ical.ics"),
+            "txt"=>(Tr("Лицензии компонентов"),"text/plain","public.plain-text"),
+            "json"=>(Tr("Резервная копия"),"application/json","public.json"),
+            _=>(Tr("Резервная копия"),"application/octet-stream","public.data")
+        };
+        return new FilePickerSaveOptions{
+            Title=Tr("Сохранить файл"),
+            // Avalonia Android appends DefaultExtension even for a complete suggested name.
+            DefaultExtension=android?null:ext,
+            SuggestedFileName=ext=="txt"?"Lumen-Licenses.txt":"Lumen-"+Iso(day)+"."+ext,
+            FileTypeChoices=[new FilePickerFileType(label){Patterns=["*."+ext],MimeTypes=[mime],AppleUniformTypeIdentifiers=[uti]}]};
+    }
     async void SaveFile(string ext,string raw){
         try{
             var storage=TopLevel.GetTopLevel(this)?.StorageProvider;
             if(storage==null||!storage.CanSave){Alert(Tr("На этом устройстве выбор файла недоступен"));return;}
-            var (label,mime,uti)=ext switch {
-                "ics"=>(Tr("Календарь"),"text/calendar","com.apple.ical.ics"),
-                "txt"=>(Tr("Лицензии компонентов"),"text/plain","public.plain-text"),
-                "json"=>(Tr("Резервная копия"),"application/json","public.json"),
-                _=>(Tr("Резервная копия"),"application/octet-stream","public.data")
-            };
-            var file=await storage.SaveFilePickerAsync(new FilePickerSaveOptions{
-                Title=Tr("Сохранить файл"),DefaultExtension=ext,SuggestedFileName=ext=="txt"?"Lumen-Licenses.txt":"Lumen-"+Iso(Today)+"."+ext,
-                FileTypeChoices=[new FilePickerFileType(label){Patterns=["*."+ext],MimeTypes=[mime],AppleUniformTypeIdentifiers=[uti]}]});
+            var file=await storage.SaveFilePickerAsync(ExportOptions(ext,Today,OperatingSystem.IsAndroid()));
             if(file==null)return;
             await using(var stream=await file.OpenWriteAsync()){
                 if(stream.CanSeek)stream.SetLength(0);

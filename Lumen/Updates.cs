@@ -32,21 +32,40 @@ public static class ReleaseCheck
             (doc.RootElement.TryGetProperty("draft",out var draft)&&draft.ValueKind!=JsonValueKind.False)||
             (doc.RootElement.TryGetProperty("prerelease",out var pre)&&pre.ValueKind!=JsonValueKind.False))
             throw new InvalidDataException();
-        var value=tag.GetString()!;
+        return ParseVersion(tag.GetString()!);
+    }
+    static Version ParseVersion(string value)
+    {
         if(value.StartsWith('v'))value=value[1..];
         if(value.Length>30||!Version.TryParse(value,out var version)||version.Build<0||version.Revision>=0||version.ToString()!=value)
             throw new InvalidDataException();
         return version;
+    }
+    public static Version ParseLocation(string? location)
+    {
+        const string prefix="https://github.com/hetagdarchiev/Lumen/releases/tag/";
+        if(location==null||!location.StartsWith(prefix,StringComparison.Ordinal))throw new InvalidDataException();
+        return ParseVersion(location[prefix.Length..]);
     }
     public static async Task<Version> Latest(CancellationToken cancel)
     {
         using var handler=new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false};
         using var http=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(12),MaxResponseContentBufferSize=Limit};
         http.DefaultRequestHeaders.UserAgent.ParseAdd("Lumen/"+Current);
+        // A HEAD request usually identifies the stable tag without reading the full release
+        // or consuming the public REST quota shared by everyone on the same network.
+        using var limit=CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        limit.CancelAfter(TimeSpan.FromSeconds(12));
+        using var head=new HttpRequestMessage(HttpMethod.Head,Page);
+        using var page=await http.SendAsync(head,HttpCompletionOption.ResponseHeadersRead,limit.Token).ConfigureAwait(false);
+        if(page.StatusCode==HttpStatusCode.Found)return ParseLocation(page.Headers.Location?.OriginalString);
+        if(page.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented))
+            throw new HttpRequestException();
+        // Keep the REST endpoint as a fallback for servers that do not return a HEAD redirect.
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-        using var response=await http.GetAsync(Endpoint,cancel).ConfigureAwait(false);
+        using var response=await http.GetAsync(Endpoint,limit.Token).ConfigureAwait(false);
         if(response.StatusCode!=HttpStatusCode.OK)throw new HttpRequestException();
-        return Parse(await response.Content.ReadAsByteArrayAsync(cancel).ConfigureAwait(false));
+        return Parse(await response.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(false));
     }
 }
 

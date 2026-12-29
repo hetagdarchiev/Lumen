@@ -151,6 +151,27 @@ internal static class ModernTests
                 Check(bad,"reject malformed release label");
             }
 
+            const string releaseTags="https://github.com/hetagdarchiev/Lumen/releases/tag/";
+            Check(ReleaseCheck.ParseLocation(releaseTags+"v2.0.1")==ReleaseCheck.Current,"public latest release header");
+            foreach(string? location in new[]{null,"/releases/tag/v2.0.1","http://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1",
+                "https://github.com/other/Lumen/releases/tag/v2.0.1",releaseTags+"v2.0.1#url",releaseTags+"v2.1.0-beta",releaseTags+"v2.0.1/next"})
+            {
+                bool bad=false;
+                try{ReleaseCheck.ParseLocation(location);}
+                catch(InvalidDataException){bad=true;}
+                Check(bad,"reject unexpected release header");
+            }
+            var options=typeof(LumenView).GetMethod("ExportOptions",BindingFlags.NonPublic|BindingFlags.Static)!;
+            foreach(string ext in new[]{"lumen","json","ics","txt"})
+            foreach(bool android in new[]{false,true})
+            {
+                var file=(Avalonia.Platform.Storage.FilePickerSaveOptions)options.Invoke(null,[ext,new DateTime(2026,1,7),android])!;
+                string expected=ext=="txt"?"Lumen-Licenses.txt":"Lumen-2026-01-07."+ext;
+                Check(file.SuggestedFileName==expected&&file.DefaultExtension==(android?null:ext)&&
+                    file.FileTypeChoices!.Single().Patterns!.Single()=="*."+ext,
+                    $"one extension for {ext} on {(android?"Android":"desktop/iOS")}");
+            }
+
             var hub=(FamilyHub)typeof(LumenView).GetField("family",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(view)!;
             var client=(Ledger)typeof(LumenView).GetField("ledger",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(view)!;
             client.Save(new Entry{Kind="tx",Name="First taxi",Category="Transport",Amount=10});
