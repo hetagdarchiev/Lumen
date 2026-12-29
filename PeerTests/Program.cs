@@ -62,9 +62,34 @@ var budget=new Entry{Kind="budget",Name="Groceries",Category="Groceries",Amount=
 a.Save(wallet);c.Save(budget);
 await Check("v2 budget and opening balance across encrypted stores",()=>peers.All(z=>z.Entries.Any(e=>e.Id==wallet.Id)&&z.Entries.Any(e=>e.Id==budget.Id)));
 await Check("v2 mobile edit and three identical snapshots",()=>a.Snapshot()==b.Snapshot()&&a.Snapshot()==c.Snapshot());
+// Two IDs, one budget. Hold the tablet offline with an older copy until
+// the desktop and phone have resolved the collision and edited the result.
+returned.Dispose();
+var desktopLimit=new Entry{Kind="budget",Name="Travel",Category="Travel",Date="2027-03-01",Amount=175};
+a.Save(desktopLimit);
+await Check("Tablet sees the original limit before disconnect",()=>a.Snapshot()==c.Snapshot());
+tablet.Dispose();
+b.Save(new Entry{Kind="budget",Name="TRAVEL",Category="TRAVEL",Date="2027-03-01",Amount=200});
+using var onlinePhone=Link(b,phone);
+await onlinePhone.ResumeAsync();
+Entry[] Travel(Ledger db)=>db.Entries.Where(e=>e.Kind=="budget"&&string.Equals(e.Category,"Travel",StringComparison.OrdinalIgnoreCase)).ToArray();
+await Check("Concurrent offline budget creation merges into one visible limit",()=>
+    a.Snapshot()==b.Snapshot()&&Travel(a).Length==1&&Travel(b).Length==1&&Travel(a)[0].Id==Travel(b)[0].Id);
+var before=Travel(b).Single();
+var changed=before.Copy();changed.Amount=275;
+b.SaveEdit(changed,before);
+await Check("Edited phone limit reaches the desktop",()=>a.Snapshot()==b.Snapshot()&&Travel(a).SingleOrDefault()?.Amount==275);
+using var onlineTablet=Link(c,slate);
+await onlineTablet.ResumeAsync();
+await Check("Rejoining tablet accepts the resolved category budget",()=>
+    a.Snapshot()==b.Snapshot()&&a.Snapshot()==c.Snapshot()&&peers.All(z=>Travel(z).SingleOrDefault()?.Amount==275));
+c.DeleteEdit(Travel(c).Single());
+await Check("Deleting the resolved limit preserves unrelated budgets across devices",()=>
+    a.Snapshot()==b.Snapshot()&&a.Snapshot()==c.Snapshot()&&
+    peers.All(z=>Travel(z).Length==0&&z.Entries.Any(e=>e.Id==budget.Id&&e.Amount==95)));
 foreach(var dir in new[]{pc,phone,slate})
     foreach(var filename in new[]{"ledger.json","lan.json"})
         if(!File.ReadAllBytes(Path.Combine(dir,filename)).AsSpan().StartsWith("LUM2"u8))throw new Exception("Private file not encrypted");
-tablet.Stop();returned.Stop();host.Stop();
-if(Open(pc).Snapshot()!=Open(phone).Snapshot())throw new Exception("Persistence");
+onlineTablet.Stop();onlinePhone.Stop();host.Stop();
+if(Open(pc).Snapshot()!=Open(phone).Snapshot()||Open(pc).Snapshot()!=Open(slate).Snapshot())throw new Exception("Persistence");
 await FamilyIntegration.Run(Path.Combine(root,"family-integration"));
