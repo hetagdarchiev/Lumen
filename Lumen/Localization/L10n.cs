@@ -37,9 +37,7 @@ public static class L10n
     {
         if (!Codes.Contains(code)) throw new ArgumentOutOfRangeException(nameof(code));
         string path = Path.Combine(folder, "language.txt");
-        string temp = path + ".tmp";
-        File.WriteAllText(temp, code);
-        File.Move(temp, path, overwrite:true);
+        LocalVault.WriteAtomic(path,System.Text.Encoding.UTF8.GetBytes(code));
         Activate(code);
     }
 
@@ -53,6 +51,17 @@ public static class L10n
     }
 
     public static string Tr(string key) => translations.TryGetValue(key, out string? text) ? text : key;
+
+    // Keep family currencies explicit. In a private wallet the symbol follows
+    // the UI language's convention. Only presentation is rounded.
+    public static string Price(decimal value,string unit,bool iso=false)
+    {
+        decimal rounded=decimal.Round(value,2,MidpointRounding.AwayFromZero);
+        string amount=Math.Abs(rounded).ToString(rounded==decimal.Truncate(rounded)?"#,##0":"#,##0.00",Locale);
+        bool prefix=!iso && Code is "en" or "zh" or "ja" && unit is not ("Br" or "сум" or "UZS") &&
+            (unit.Length==1 || unit.EndsWith('$') || unit.EndsWith('¥'));
+        return (rounded<0?Locale.NumberFormat.NegativeSign:"")+(prefix?unit+amount:amount+" "+unit);
+    }
     public static string Fmt(string key, params object[] args) => string.Format(Locale, Tr(key), args);
 
     public static string LocalStatus(string status)

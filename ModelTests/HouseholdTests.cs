@@ -44,7 +44,13 @@ internal static class HouseholdTests
         check(shares.Values.Sum()==199.99m&&shares.Values.Max()-shares.Values.Min()==.01m&&
             Household.Split(shared.Amount,[b,host,a]).SequenceEqual(shares),"family shares preserve every cent regardless of arrival order");
         check(Household.Split(.01m,[host,a,b]).Values.Sum()==.01m,"one-cent charge splits without overpayment");
+        home.SetBudget(1500,"USD");Flush();
+        var oldCurrency=bob.Home!;
+        home.SetBudget(2100,"EUR");Flush();
+        var oldLimit=alice.Home!;
         home.SetBudget(2700,"EUR");Flush();
+        reject(()=>bob.AddSpending("Stale",20,DateTime.Today,oldCurrency),"open editor cannot post spending in a different currency");
+        reject(()=>alice.SetBudget(600,"EUR",oldLimit),"open editor cannot silently replace a newer family limit");
         alice.AddShopping("Dark coffee");
         check(alice.AwaitingConfirmation&&alice.HasPendingTransfers,"family request remains pending until organizer acknowledges it");
         var request=alice.Send(host);
@@ -55,7 +61,7 @@ internal static class HouseholdTests
         var coffee=bob.Home!.Lines.Single();
         bob.CheckShopping(coffee.Id,true);Flush();
         check(alice.Home!.Lines.Single().Done&&home.Home!.History[0].Author==b,"checkmarks and authenticated activity reach everyone");
-        bob.AddSpending("Utilities",129.71m,DateTime.Today);Flush();
+        bob.AddSpending("Utilities",129.71m,DateTime.Today,oldLimit);Flush();
         check(alice.Home!.Spent(DateTime.Today)==129.71m&&alice.Home.Limit==2700&&
             !parent.Export().Contains("Utilities")&&!child.Export().Contains("Utilities"),"shared monthly expenses stay outside private backups");
         reject(()=>home.SetBudget(30,"CNY"),"changing currency cannot relabel existing family spending");

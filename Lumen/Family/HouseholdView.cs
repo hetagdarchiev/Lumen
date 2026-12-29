@@ -7,7 +7,7 @@ public sealed partial class LumenView
     DateTime familyMonth=new(Today.Year,Today.Month,1);
     string lastFamilyEvent="";
     static readonly string[] Portraits=["#426DB0","#5A50A6","#A44676","#336682","#985928","#267659","#80577F","#3F6979"];
-    string SharedMoney(decimal amount,string unit)=>prefs.Privacy?"•••••":amount.ToString("#,##0.##",Locale)+" "+unit;
+    string SharedMoney(decimal amount,string unit)=>prefs.Privacy?"•••••":Price(amount,unit,iso:true);
     static string Who(Household state,string actor)=>actor==FamilyHub.Organiser?Tr("Организатор"):
         state.People.FirstOrDefault(x=>x.Id==actor)?.Name??Tr("Бывший участник");
     Control Portrait(Household state,FamilyPerson person)=>
@@ -140,12 +140,13 @@ public sealed partial class LumenView
 
     void SharedInput(FamilyBoard board,bool expense)
     {
+        if(board.Home is not {} displayed)return;
         var name=Input("","",140);name.Name="SharedLine";
         var value=Input("","0",17);value.Name="SharedAmount";
         var date=new CalendarDatePicker{SelectedDate=familyMonth.Year==Today.Year&&familyMonth.Month==Today.Month?Today:familyMonth,
             HorizontalAlignment=H.Stretch,DisplayDateStart=new DateTime(1900,1,1),DisplayDateEnd=new DateTime(9998,12,31)};
         var body=Col(12,Field(Tr("Название"),name));
-        if(expense){body.Children.Add(Field(Tr("Сумма, ")+board.Home?.Currency,value));body.Children.Add(Field(Tr("Дата"),date));}
+        if(expense){body.Children.Add(Field(Tr("Сумма, ")+displayed.Currency,value));body.Children.Add(Field(Tr("Дата"),date));}
         body.Children.Add(T(Tr("Запись увидят все участники семьи."),13,muted,450,true));
         body.Children.Add(Primary(Tr("Добавить"),()=>
         {
@@ -157,7 +158,7 @@ public sealed partial class LumenView
                 if(!TryAmount(value.Text,out var price)||price<=0){Alert(Tr("Введите сумму больше нуля"));return;}
                 if(date.SelectedDate is not {} when){Alert(Tr("Выберите дату"));return;}
                 familyMonth=new(when.Year,when.Month,1);
-                InFamily(board,()=>board.AddSpending(label,price,when));
+                InFamily(board,()=>board.AddSpending(label,price,when,displayed));
             }
         }));
         Modal(expense?Tr("Общий расход"):Tr("Добавить покупку"),body);
@@ -172,7 +173,7 @@ public sealed partial class LumenView
             T(Tr("Этот лимит повторяется каждый месяц. Укажите 0, чтобы отключить его."),13,muted,450,true),
             Primary(Tr("Сохранить"),()=>{
                 if(!TryAmount(limit.Text,out var value)){Alert(Tr("Проверьте сумму и остаток."));return;}
-                InFamily(board,()=>board.SetBudget(value,Units[unit.SelectedIndex]));
+                InFamily(board,()=>board.SetBudget(value,Units[unit.SelectedIndex],state));
             },"Check")));
     }
 

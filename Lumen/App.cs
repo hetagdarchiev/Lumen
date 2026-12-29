@@ -104,7 +104,7 @@ public sealed partial class LumenView : UserControl
     string coral=>dark?"#FF9384":"#C45043";
     string smallBg=>"\u0023"+(dark?"21":"18")+accent[1..];
     string currency=>Marks[Math.Max(0,Array.IndexOf(Units,prefs.Currency))];
-    string Money(decimal v)=>prefs.Privacy?"•••••":v.ToString("#,##0.##",Locale)+" "+currency;
+    string Money(decimal v)=>prefs.Privacy?"•••••":Price(v,currency);
     string ShortMoney(decimal v)=>prefs.Privacy?"•••••":Code is "zh" or "ja" ?
         v>=100000000?(v/100000000).ToString("0.#",Locale)+(Code=="ja"?"億":"亿"):v>=10000?(v/10000).ToString("0.#",Locale)+"万":v.ToString("0.##",Locale)
         :v>=1000000000?(v/1000000000).ToString("0.#",Locale)+Tr(" млрд"):v>=1000000?(v/1000000).ToString("0.#",Locale)+Tr(" млн"):v>=1000?(v/1000).ToString("0.#",Locale)+Tr(" тыс."):v.ToString("0.##",Locale);
@@ -279,7 +279,13 @@ public sealed partial class LumenView : UserControl
             HorizontalAlignment=H.Stretch,VerticalContentAlignment=V.Center,HorizontalContentAlignment=H.Stretch,
             CornerRadius=new(radius),BorderThickness=new(0),Padding=new(padding,0),MinWidth=0,MinHeight=0};
         if(label.Length>0){AutomationProperties.SetName(b,label);if(!mobile)ToolTip.SetTip(b,label);}
-        b.Click+=(_,_)=>{try{click();}catch(Exception ex){Alert(ex.Message);}};
+        b.Click+=(_,_)=>
+        {
+            try{click();}
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
+            {Alert(Tr("Не удалось записать изменения. Проверьте доступ к файлам и свободное место."));}
+            catch(Exception ex){Alert(ex.Message);}
+        };
         return b;
     }
     Button IconBtn(string name,Action f,string label,string? bg=null,string? color=null,double size=40){

@@ -157,7 +157,7 @@ public sealed partial class LumenView
             participants.Children.Add(Across("*,Auto",people,Link(Tr("Аватар"),()=>ChooseAvatar(board,household))));
         }
         if(family.Host){
-            var hint=!FamilyBackground.Supported&&!OperatingSystem.IsAndroid()&&!OperatingSystem.IsIOS()
+            var hint=!mobile&&!FamilyBackground.Supported&&!OperatingSystem.IsAndroid()&&!OperatingSystem.IsIOS()
                 ? Tr("Оставьте Люмен запущенным на компьютере. Для каждого участника создайте отдельный код.")
                 : Tr("Для каждого участника создайте отдельный код.");
             participants.Children.Add(T(hint,14,muted,450,true));
@@ -297,7 +297,7 @@ public sealed partial class LumenView
     string Person(FamilyItem item)=>item.Owner==FamilyHub.Organiser?Tr("Организатор"):item.OwnerName;
     Control SharedLine(Entry sub,string owner,string unit,Action open)
     {
-        string money=prefs.Privacy?"•••••":sub.Amount.ToString("#,##0.##",Locale)+" "+unit;
+        string money=SharedMoney(sub.Amount,unit);
         var line1=Across("*,Auto",T(sub.Name,15,ink,600,true),T(money,14,ink,580));
         var line2=Across("*,Auto",T(owner,13,accent),T((sub.Active?DateText(Date(sub)):Tr("Неактивна"))+" · "+Unit(sub),12,muted));
         var button=Tap(Col(6,line1,line2),open,null,0,1);

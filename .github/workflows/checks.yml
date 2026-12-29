@@ -74,10 +74,20 @@ jobs:
           trap 'docker compose down -v --remove-orphans' EXIT
           docker compose run -d --name test-relay -p 127.0.0.1:38080:8080 relay
           base=http://127.0.0.1:38080
-          test "$(curl -fsS --retry 8 --retry-connrefused --retry-delay 1 "$base/health")" = "Lumen relay 2"
+          # Docker publishes the port before Kestrel starts accepting HTTP.
+          ready=false
+          for attempt in {1..30}; do
+            if [[ "$(curl -fs --max-time 2 "$base/health" || true)" == "Lumen relay 2" ]]; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$ready" != true ]]; then docker logs test-relay; exit 1; fi
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/v1/create/journal")" = 401
           test "$(curl -fsS -X POST -H "Authorization: Bearer $(cat secrets/relay-token.txt)" "$base/v1/create/journal" | wc -c)" = 129
           docker compose run --rm --no-deps --entrypoint sh relay -c 'test "$(id -u)" != 0 && test "$(ls /data/*.room | wc -l)" = 1'
+          docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
 
   android:
     name: Android · сборка APK

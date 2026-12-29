@@ -176,13 +176,17 @@ public sealed partial class FamilyBoard
     // Commands are single-flight. The guest observes only confirmed state,
     // with an explicit negative acknowledgement on a stale revision.
     void Submit(string op,string key="",string text="",decimal amount=0,string date="",
-        string person="",string owner="",bool flag=false)
+        string person="",string owner="",bool flag=false,Household? displayed=null)
     {
         lock(gate)
         {
             if(home==null||!host&&!Registered(Host).Connected)throw new InvalidDataException(Disconnected);
             if(!host&&!Allowed(seat)&&op!="avatar")throw new InvalidDataException(AccessDenied);
             if(outgoing!=null)throw new InvalidDataException(PendingAction);
+            // The editor can stay open while a peer changes the currency or
+            // budget. Never reinterpret an amount or overwrite a newer limit.
+            if(displayed!=null && (displayed.Currency!=home.Currency ||
+               op=="budget" && displayed.Limit!=home.Limit))throw new InvalidDataException(RefreshRequired);
             var change=new HomeChange(Token(),home.Revision,op,key,text,amount,date,person,owner,flag);
             ValidateCommand(change);
             if(host)ApplyChange(Host,change);else outgoing=change;
@@ -190,9 +194,11 @@ public sealed partial class FamilyBoard
         Changed?.Invoke();
     }
 
-    public void SetBudget(decimal amount,string currency)=>Submit("budget",text:currency,amount:amount);
+    public void SetBudget(decimal amount,string currency,Household? displayed=null)=>
+        Submit("budget",text:currency,amount:amount,displayed:displayed);
     public void AddShopping(string name)=>Submit("add",text:name.Trim(),date:Entry.Iso(DateTime.Today));
-    public void AddSpending(string name,decimal amount,DateTime date)=>Submit("spend",text:name.Trim(),amount:amount,date:Entry.Iso(date));
+    public void AddSpending(string name,decimal amount,DateTime date,Household? displayed=null)=>
+        Submit("spend",text:name.Trim(),amount:amount,date:Entry.Iso(date),displayed:displayed);
     public void CheckShopping(string id,bool done)=>Submit("check",key:id,flag:done);
     public void DeleteLine(string id)=>Submit("delete",key:id);
     public void Avatar(int value)=>Submit("avatar",amount:value);

@@ -662,5 +662,6 @@
   "Сохранить лицензии компонентов": "Guardar licencias de terceros",
   "Лицензии компонентов": "Licencias de terceros",
   "Файл сохранён": "Archivo guardado",
-  "Не удалось прочитать файл.": "No se pudo leer el archivo."
+  "Не удалось прочитать файл.": "No se pudo leer el archivo.",
+  "Не удалось записать изменения. Проверьте доступ к файлам и свободное место.": "No se pudieron guardar los cambios. Revisa los permisos y el espacio disponible."
 }

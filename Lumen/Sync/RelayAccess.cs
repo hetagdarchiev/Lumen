@@ -10,9 +10,10 @@ public sealed record RelayAccess(string Server,string Room,string Remove)
 {
     internal const string Invalid="Проверьте HTTPS-адрес сервера и код доступа.";
     internal const string Unavailable="Сервер недоступен. Проверьте адрес и соединение.";
-    internal static readonly HttpClient Http=new(new HttpClientHandler
+    internal static readonly HttpClient Http=new(new SocketsHttpHandler
     {
-        AllowAutoRedirect=false,UseCookies=false,AutomaticDecompression=DecompressionMethods.None
+        AllowAutoRedirect=false,UseCookies=false,AutomaticDecompression=DecompressionMethods.None,
+        PooledConnectionLifetime=TimeSpan.FromMinutes(5)
     }){Timeout=TimeSpan.FromSeconds(25)};
 
     internal static string Address(string value,bool loopback)

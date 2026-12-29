@@ -19,6 +19,7 @@ using(var bitmap = new Avalonia.Media.Imaging.Bitmap(png)){
 var path=Path.Combine(Path.GetTempPath(),"native-test-"+Guid.NewGuid().ToString("N"));
 var outdir=Environment.GetEnvironmentVariable("LUMEN_PREVIEWS")??Path.Combine(path,"screens");Directory.CreateDirectory(outdir);
 if(args.Contains("--stress")){StressTests.Run(Path.Combine(path,"stress"));return;}
+if(args.Contains("--showcase")){Showcase.Run(path,outdir);return;}
 if(args.Contains("--modern")){ModernTests.Run(path,outdir);return;}
 foreach(var w in new[]{1250,390,840,340}){
  var folder=Path.Combine(path,w.ToString());
@@ -77,6 +78,10 @@ foreach(var w in new[]{1250,390,840,340}){
      var localizedValue=lang switch{"ru"=>"1\u202F234,56","es"=>"1.234,56",_=>"1,234.56"};
      object?[] values=[localizedValue,null];
      if(!(bool)amountParser.Invoke(null,values)!||(decimal)values[1]!!=1234.56m)throw new Exception("Amount parsing "+lang);
+     string money=lang switch{"ru"=>"-7,50 ₽","es"=>"-7,50 €","ja"=>"-¥7.50","zh"=>"-CN¥7.50",_=>"-$7.50"};
+     string symbol=lang switch{"ru"=>"₽","es"=>"€","ja"=>"¥","zh"=>"CN¥",_=>"$"};
+     if(L10n.Price(-7.5m,symbol)!=money||!L10n.Price(49m,"USD",true).EndsWith("49 USD"))
+        throw new Exception("Locale currency layout "+lang);
      var localized=Alerts.Plan([new Entry{Kind="subs",Name="Personal",Active=true,Action="renew",Date=DateTime.Today.AddDays(10).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)}]);
      if(localized.Length!=2||localized[0].Title!=L10n.Tr("Продлить подписку")||!localized[0].Body.Contains("Personal"))throw new Exception("Notification locale "+lang);
      if(L10n.LocalStatus("Подключено устройств: 2")!=L10n.Fmt("Подключено устройств: {0}",2))throw new Exception("Pairing status");
