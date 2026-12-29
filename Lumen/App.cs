@@ -30,9 +30,8 @@ public sealed class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if(ApplicationLifetime is not (IClassicDesktopStyleApplicationLifetime or ISingleViewApplicationLifetime)){base.OnFrameworkInitializationCompleted();return;}
-        var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Lumen");
         Control root;
-        try { root=new SecureRoot(folder); }
+        try { root=new SecureRoot(ProfileDirectory.Open()); }
         catch(Exception e)
         {
             root=new TextBlock {Text=Tr("Не удалось открыть хранилище Люмена. Данные не перезаписаны.")+"\n"+Tr(e.Message),TextWrapping=TextWrapping.Wrap,Margin=new(28)};

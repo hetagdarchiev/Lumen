@@ -332,6 +332,7 @@ try
     Check(Receipt.FromQr("https://example.com/?s=3&t=20260908T1015&fn=111111111")==null&&
         Receipt.FromQr("s=1&s=2&t=20260908T1015&fn=111111111")==null,"QR rejects URLs and ambiguous totals");
     VaultTests.Run(root, Check, Reject);
+    ProfileDirectoryTests.Run(root, Check, Reject);
 }
 finally
 {

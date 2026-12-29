@@ -6,8 +6,10 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        string? dir = null;
         try {
-            using var writer=DesktopShell.Acquire();
+            dir = ProfileDirectory.Open();
+            using var writer=DesktopShell.Acquire(dir);
             if(writer==null)return;
             NativeFeatures.Desktop=true;
             NativeFeatures.SetupDesktop=DesktopShell.Setup;
@@ -16,9 +18,11 @@ internal static class Program
             AppBuilder.Configure<App>().UsePlatformDetect().WithLumenFonts().StartWithClassicDesktopLifetime(args); }
         catch(Exception ex)
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Lumen");
-            Directory.CreateDirectory(dir);
-            File.WriteAllText(Path.Combine(dir,"startup.log"),ex.ToString());
+            if (dir != null)
+            {
+                try { File.WriteAllText(Path.Combine(dir,"startup.log"),ex.ToString()); }
+                catch (Exception logError) when (logError is IOException or UnauthorizedAccessException) { }
+            }
             throw;
         }
     }

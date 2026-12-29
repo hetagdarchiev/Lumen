@@ -25,7 +25,9 @@ Lumen is a personal finance app for phones and computers. Start with the sample 
 
 <a id="downloads"></a>
 
-## Download Lumen 2.0.0
+## Lumen 2.0.0 preview
+
+> **Linux** · A new profile can put the journal in your launch directory. Please wait for 2.0.1. [Keep your existing journal](docs/LINUX.md).
 
 > **Updating from 1.x?** In the old version, choose **Settings → Save backup** on each device. Store the unencrypted JSON privately. Update all linked devices. On first launch, 2.0 encrypts your local journal. Older versions cannot open the new format.
 

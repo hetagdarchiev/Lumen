@@ -143,7 +143,7 @@ public sealed class AlertReceiver : BroadcastReceiver
     public override void OnReceive(Context? context, Intent? intent)
     {
         if (context == null || intent == null) return;
-        try{L10n.Initialize(System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),"Lumen"));}
+        try{L10n.Initialize(ProfileDirectory.Open());}
         catch{ }
         var store = Store(context);
         var count = store.GetInt("count",0);

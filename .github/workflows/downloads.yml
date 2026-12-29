@@ -53,6 +53,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $profileDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) Lumen
           if (Test-Path $profileDir) { throw 'Expected an empty runner profile' }
+          $keyHash = $null
           foreach ($n in 1,2) {
             $app = Start-Process -FilePath ./Lumen.exe -PassThru -WindowStyle Hidden
             try {
@@ -66,6 +67,9 @@ jobs:
               if (!$app.MainWindowHandle) { throw 'No application window' }
               $file = [IO.File]::ReadAllBytes("$profileDir/ledger.json")
               if ([Text.Encoding]::ASCII.GetString($file,0,4) -cne 'LUM2') { throw 'Invalid journal format' }
+              $current = (Get-FileHash -LiteralPath "$profileDir/vault.key").Hash
+              if ($n -eq 1) { $keyHash = $current }
+              elseif ($keyHash -ne $current) { throw 'Vault key changed between launches' }
               if (Test-Path "$profileDir/startup.log") { throw 'Unexpected startup log' }
               if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode) { throw 'Close failed' }
               Write-Host "OK launch $n, native window, encrypted sample journal and clean close"
@@ -79,7 +83,8 @@ jobs:
             sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils libice6 libsm6 libfontconfig1
           fi
           tar -xzf Lumen.tar.gz
-          xvfb-run -a bash .github/scripts/launch.sh
+          xvfb-run -a bash .github/scripts/launch.sh download xdg
+          xvfb-run -a bash .github/scripts/launch.sh download default
       - name: macOS launch and reopen
         if: runner.os == 'macOS'
         run: |

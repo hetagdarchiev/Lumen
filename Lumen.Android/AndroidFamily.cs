@@ -30,8 +30,7 @@ internal sealed class AndroidFamily : FamilyBackground
     internal static AndroidFamily Get(LocalVault? vault=null)
     {
         if(Current is AndroidFamily existing)return existing;
-        var folder=Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),"Lumen");
-        Directory.CreateDirectory(folder);
+        var folder=ProfileDirectory.Open();
         L10n.Initialize(folder);
         LanSync.AndroidWifiAddress=MainActivity.WifiAddress;
         var session = new AndroidFamily(folder,vault??LocalVault.Open(folder,PhoneKeys.Instance));

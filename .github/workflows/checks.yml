@@ -60,6 +60,14 @@ jobs:
           global-json-file: global.json
       - run: dotnet build Lumen.Desktop -c Release
       - run: dotnet run --project ModelTests -c Release
+      - name: First and second launch on a clean Linux profile
+        run: |
+          if ! command -v xvfb-run || ! command -v xwininfo || ! command -v xauth; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils libice6 libsm6 libfontconfig1
+          fi
+          xvfb-run -a bash .github/scripts/launch.sh source xdg
+          xvfb-run -a bash .github/scripts/launch.sh source default
       - run: dotnet run --project Tests -c Release
       - run: dotnet run --project RelayTests -c Release
       - name: Docker Compose, HTTPS, WSS и изоляция семейных данных

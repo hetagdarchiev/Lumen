@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Lumen/Storage/LocalVault.cs" />
+    <Compile Include="../Lumen/Storage/ProfileDirectory.cs" />
     <Compile Include="../Lumen/Model/*.cs" Link="Model/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

@@ -11,7 +11,7 @@ using static Lumen.L10n;
 
 internal static class DesktopShell
 {
-    static string Folder=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Lumen");
+    static string Folder=>ProfileDirectory.Open();
 
     // Different installations can share one local vault. Keep a single writer
     // and let a second launch bring the first window (including its PIN) back.

@@ -81,7 +81,7 @@ public sealed class QuickWidget : AppWidgetProvider
         if(context==null||manager==null||ids==null)return;
         try
         {
-            L10n.Initialize(Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),"Lumen"));
+            L10n.Initialize(ProfileDirectory.Open());
             manager.UpdateAppWidget(ids,Layout(context));
         }
         catch{ }

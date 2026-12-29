@@ -32,7 +32,7 @@ body:
     attributes:
       label: Devices and versions
       description: Include the operating system and Lumen version if known. For sync issues, mention both devices.
-      placeholder: Android 15 and Windows 11, both running Lumen 2.0.0
+      placeholder: Android 15 and Windows 11, both running Lumen 2.0.1
 
   - type: dropdown
     id: connection

@@ -140,7 +140,7 @@ internal static class ModernTests
                 new Ledger(dir,LocalVault.Open(dir,pin:"525256")).Entries.All(x=>x.Name!="Store"),"review receipt before committing");
             Click("Добавить");
             Check(new Ledger(dir,LocalVault.Open(dir,pin:"525256")).Entries.Single(x=>x.Name=="Store").Amount==127.50m,"edited receipt posts only on confirmation");
-            Check(ReleaseCheck.Current==new Version(2,0,0)&&
+            Check(ReleaseCheck.Current==new Version(2,0,1)&&
                 ReleaseCheck.Parse("""{"tag_name":"v2.1.0","body":"https://invalid.example"}"""u8.ToArray())>ReleaseCheck.Current,
                 "update check only accepts a release version");
             foreach(string tag in new[]{"v1","v5.0.0-beta","https://invalid.example","1.2.3.4","2.1.0 "})
