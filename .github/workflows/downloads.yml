@@ -2,14 +2,10 @@ name: Lumen desktop downloads
 on:
   workflow_dispatch:
     inputs:
-      release_id:
-        description: Numeric release ID in this repository
+      version:
+        description: Published release version without the v prefix
         type: string
         required: true
-      assets:
-        description: Optional map of package filenames to asset IDs for a draft
-        type: string
-        required: false
       manifest_sha256:
         description: SHA-256 of the local SHA256SUMS.txt before uploading
         type: string
@@ -46,9 +42,7 @@ jobs:
           persist-credentials: false
       - name: Fetch and verify the exact package
         env:
-          ASSETS: ${{ inputs.assets }}
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_ID: ${{ inputs.release_id }}
+          VERSION: ${{ inputs.version }}
           EXPECTED_HASH: ${{ inputs.manifest_sha256 }}
           PLATFORM: ${{ matrix.package }}
         run: node .github/scripts/download.mjs
@@ -80,8 +74,10 @@ jobs:
       - name: Linux launch and reopen on X11
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils libice6 libsm6 libfontconfig1
+          if ! command -v xvfb-run || ! command -v xwininfo || ! command -v xauth; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils libice6 libsm6 libfontconfig1
+          fi
           tar -xzf Lumen.tar.gz
           xvfb-run -a bash .github/scripts/launch.sh
       - name: macOS launch and reopen
