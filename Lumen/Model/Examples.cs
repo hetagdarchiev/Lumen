@@ -1,19 +1,21 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Lumen;
 
-internal static class Examples
+// Frozen reference for recognising the original 1.0–2.0 sample rows during
+// migration. New journals never insert these. Screenshot tests reuse the data.
+internal static class LegacyExamples
 {
-    internal static Book Build(DateTime today)
+    internal static IReadOnlyList<Entry> Rows(DateTime today)
     {
-        var book = new Book();
-        int n = 0;
+        var rows = new List<Entry>(121);
+        static string Iso(DateTime day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         void Add(Entry e)
         {
-            e.Id = "demo-" + (++n).ToString(CultureInfo.InvariantCulture);
-            e.Validate();
-            book.Rows.Add(e.Id, new Change(0, e));
+            e.Id = "demo-" + (rows.Count + 1).ToString(CultureInfo.InvariantCulture);
+            rows.Add(e);
         }
 
         int[] income = [68000,87500,79500,116000,101500,132500,113000,148000,128500,139000,124000,162500];
@@ -27,7 +29,7 @@ internal static class Examples
             void Transaction(int day, string type, string category, string name, int amount) => Add(new Entry
             {
                 Kind = "tx", Name = name, Type = type, Category = category, Amount = amount,
-                Date = Entry.Iso(month.AddDays(Math.Clamp(day, 1, last) - 1))
+                Date = Iso(month.AddDays(Math.Clamp(day, 1, last) - 1))
             });
             Transaction(3, "in", "Зарплата", "Зарплата", income[j] - extra);
             Transaction(4, "out", "Жильё", "Аренда квартиры", rent);
@@ -42,7 +44,7 @@ internal static class Examples
 
         void Subscription(string name, int amount, int offset, string action, string period = "month") => Add(new Entry
         {
-            Kind = "subs", Name = name, Amount = amount, Date = Entry.Iso(today.AddDays(offset)),
+            Kind = "subs", Name = name, Amount = amount, Date = Iso(today.AddDays(offset)), Anchor = today.AddDays(offset).Day,
             Action = action, Period = period
         });
         Subscription("Spotify Premium", 299, 1, "renew");
@@ -53,7 +55,7 @@ internal static class Examples
 
         void Task(string name, string time, int offset, string priority = "normal", bool done = false) => Add(new Entry
         {
-            Kind = "tasks", Name = name, Time = time, Date = Entry.Iso(today.AddDays(offset)),
+            Kind = "tasks", Name = name, Time = time, Date = Iso(today.AddDays(offset)),
             Priority = priority, Done = done
         });
         Task("Проверить бюджет", "10:00", 0, "normal", true);
@@ -64,7 +66,6 @@ internal static class Examples
         Task("Забрать заказ", "14:00", 2);
         Task("Отправить отчёт", "11:30", 4, "high");
         Task("Проверить подписки", "", 6);
-        book.UpdateDemo();
-        return book;
+        return rows;
     }
 }

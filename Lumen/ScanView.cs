@@ -1,4 +1,3 @@
-using Avalonia.VisualTree;
 using SkiaSharp;
 using ZXing;
 using static Lumen.L10n;
@@ -8,6 +7,7 @@ namespace Lumen;
 public static partial class NativeFeatures
 {
     public static Func<Task<byte[]?>>? Camera {get;set;}
+    public static Func<Task<string?>>? ScanQr {get;set;}
     public static Func<byte[],string,Task<string>>? ReadReceipt {get;set;}
 
     // This method accepts the bounded, normalized image returned by DevicePhotos.
@@ -20,9 +20,14 @@ public static partial class NativeFeatures
             AutoRotate=true,
             Options=new ZXing.Common.DecodingOptions { TryHarder=true,PossibleFormats=[BarcodeFormat.QR_CODE] }
         };
-        var pixels=bitmap.ColorType==SKColorType.Bgra8888?RGBLuminanceSource.BitmapFormat.BGRA32:
+        // A saved QR PNG may be Gray8 even though camera JPEGs decode to 32-bit pixels.
+        using var converted=bitmap.ColorType is SKColorType.Bgra8888 or SKColorType.Rgba8888?
+            null:bitmap.Copy(SKColorType.Rgba8888);
+        var input=converted??bitmap;
+        if(input.BytesPerPixel!=4||input.RowBytes!=input.Width*4)return null;
+        var pixels=input.ColorType==SKColorType.Bgra8888?RGBLuminanceSource.BitmapFormat.BGRA32:
             RGBLuminanceSource.BitmapFormat.RGBA32;
-        var result=reader.Decode(bitmap.Bytes,bitmap.Width,bitmap.Height,pixels);
+        var result=reader.Decode(input.Bytes,input.Width,input.Height,pixels);
         return result?.Text?.Trim();
     }
 }
@@ -63,29 +68,41 @@ public sealed partial class LumenView
             Primary(Tr("Проверить"),()=>Review(Receipt.FromQr(box.Text)??Receipt.ReadText(box.Text,Code)),"Receipt")));
     }
 
-    Control ScanButtons(TextBox target)
+    enum QrSource { Sync, Family, Cloud }
+    bool joiningQr;
+    Control ScanButtons(QrSource source)
     {
-        var file=Soft(Tr("QR из файла"),()=>Scan(false,target));
-        if(NativeFeatures.Camera==null)return file;
-        var scan=Soft(Tr("Сканировать QR"),()=>Scan(true,target));
+        var file=Soft(Tr("QR из файла"),()=>Scan(false,source));
+        file.Name="QrFile";
+        if(NativeFeatures.ScanQr==null && NativeFeatures.Camera==null)return file;
+        var scan=Primary(Tr("Сканировать QR"),()=>Scan(true,source),"QrCode");
+        scan.Name="QrCamera";
         return Bounds.Width<480?Col(8,scan,file):Equal(8,scan,file);
     }
 
-    async void Scan(bool camera,TextBox? target)
+    async void Scan(bool camera,QrSource? source)
     {
-        if(scanning)return;
+        if(scanning||closed||hostRoot?.Locked==true||source!=null&&joiningQr)return;
         scanning=true;
+        var dialog=shade.Child;
+        int originalPage=page;
         try
         {
+            if(source is {} origin && camera && NativeFeatures.ScanQr is {} live)
+            {
+                var value=await live();
+                if(value!=null)Preview(origin,value);
+                return;
+            }
             var bytes=camera&&NativeFeatures.Camera!=null?
-                await NativeFeatures.Camera():await PickPhoto(target==null?Tr("Выбрать снимок"):Tr("QR из файла"));
+                await NativeFeatures.Camera():await PickPhoto(source==null?Tr("Выбрать снимок"):Tr("QR из файла"));
             if(bytes==null||closed)return;
             Alert(Tr("Читаем изображение…"),2400);
             var jpeg=await Task.Run(()=>DevicePhotos.Optimize(bytes,2200));
             var code=await Task.Run(()=>NativeFeatures.ReadCode(jpeg));
-            if(target!=null)
+            if(source is {} from)
             {
-                WhenOpen(()=>FillCode(target,code));
+                Preview(from,code);
                 return;
             }
             var draft=Receipt.FromQr(code);
@@ -105,34 +122,85 @@ public sealed partial class LumenView
             WhenOpen(()=>Alert(ex is InvalidDataException?Tr(ex.Message):Tr("Не удалось прочитать изображение."),4800));
         }
         finally{scanning=false;}
+
+        void Preview(QrSource from,string? code)
+        {
+            // The camera or file picker can outlive a view or PIN lock. Never
+            // replace an editor opened in the meantime, or retain its text box.
+            if(closed||page!=originalPage||shade.Child!=null&&shade.Child!=dialog)return;
+            WhenOpen(()=>ReviewQr(from,code));
+        }
     }
 
-    void FillCode(TextBox target,string? code)
+    void ReviewQr(QrSource source,string? value)
     {
-        if(string.IsNullOrEmpty(code)||code.Length>target.MaxLength||code.Any(char.IsControl))
-        {Alert(Tr("QR-код не найден или не подходит."));return;}
-        bool valid=target.Name switch
+        var invite=QrInvitation.Read(value);
+        if(invite==null||source==QrSource.Cloud&&invite.Kind!=QrKind.Cloud||
+           source==QrSource.Family&&!invite.Family)
         {
-            "FamilyCode"=>code.StartsWith("F1 ")||code.StartsWith("F2 "),
-            "CloudCode"=>code.StartsWith("L2 "),
-            _=>code.Contains(':')&&char.IsAsciiDigit(code[0])&&code.Contains(' ')
-        };
-        if(!valid){Alert(Tr("QR-код не найден или не подходит."));return;}
-        if(!target.IsAttachedToVisualTree())
-        {
-            if(target.Name=="CloudCode")OnlinePanel();
-            else if(target.Name=="FamilyCode"){Go(7);if(family.Active)Modal(Tr("Подключение"),JoinForm(true));}
-            else Pairing();
-            var name=target.Name;
-            Dispatcher.UIThread.Post(()=>
-            {
-                if(this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t=>t.Name==name) is {} field)
-                    field.Text=code;
-            },DispatcherPriority.Loaded);
+            Alert(Tr("QR-код не найден или не подходит."));
+            return;
         }
-        else target.Text=code;
-        // Never follow a URL or establish a network connection on a scan alone.
-        Alert(Tr("Код прочитан. Проверьте его и нажмите «Подключиться»."));
+        if(!CanJoin())return;
+        toast.IsVisible=false;
+        var heading=invite.Family?Tr("Семья"):Tr("Личная синхронизация");
+        var network=invite.Online?Tr("Через интернет"):Tr("Домашний Wi-Fi");
+        var description=invite.Family?
+            Tr("Семья видит только выбранные подписки, общие покупки и семейный бюджет. Личные операции и задачи остаются у вас."):
+            Tr("Все записи на ваших устройствах объединятся. Подключайтесь только по коду со своего устройства.");
+        var status=T("",14,coral,510,true);
+        status.IsVisible=false;
+        Control? review=null;
+        var body=Col(12,
+            Across("32,*",Glyph(invite.Family?"Users":"Monitor",accent),T(heading,17,ink,610,true)),
+            T(network,14,muted,510,true),
+            T(invite.Destination,16,accent,610,true),
+            T(description,14,ink,470,true),status);
+        var connect=Primary(Tr("Подключиться"),Join,"Check");
+        connect.Name="ConfirmQr";
+        body.Children.Add(connect);
+        body.Children.Add(Soft(Tr("Отмена"),HideModal));
+        Modal(Tr("Синхронизация по QR"),body);
+        review=shade.Child;
+
+        bool CanJoin()
+        {
+            if(joiningQr)return false;
+            if(invite.Family)
+            {
+                if(family.Busy||family.Host||family.Active&&(invite.Online||
+                    !family.Members.Any(m=>!m.Link.ViaRelay&&!m.Link.Connected)))
+                {Alert(Tr("На этом устройстве уже есть семья."));return false;}
+            }
+            else if(invite.Online?cloud.Enabled:sync.Mode!="off")
+            {Alert(Tr("Сначала отключите текущую синхронизацию."));return false;}
+            return true;
+        }
+
+        async void Join()
+        {
+            if(closed||hostRoot?.Locked==true||review==null||shade.Child!=review||!CanJoin())return;
+            joiningQr=true;
+            body.IsEnabled=false;
+            status.IsVisible=true;status.Text=Tr("Подключаемся…");
+            try
+            {
+                if(invite.Family)await family.JoinAsync(invite.Code);
+                else if(invite.Online)await cloud.JoinAsync(invite.Code);
+                else await sync.ConnectAsync(invite.Code);
+                if(closed||shade.Child!=review||hostRoot?.Locked==true)return;
+                HideModal();
+                if(invite.Family)Go(7);
+                else {Refresh();if(invite.Online)OnlinePanel();else Pairing();}
+                Alert(invite.Family?Tr("Семья на связи"):Tr("Устройства связаны"));
+            }
+            catch(Exception e)
+            {
+                if(!closed&&shade.Child==review)
+                    status.Text=invite.Family?FamilyStatus(e.Message):LocalStatus(e.Message);
+            }
+            finally{joiningQr=false;body.IsEnabled=true;}
+        }
     }
 
     void Review(ReceiptDraft draft)

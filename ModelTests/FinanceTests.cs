@@ -7,7 +7,6 @@ internal static class FinanceTests
     {
         var path = folder();
         var a = new Ledger(path);
-        a.ClearExamples();
         var b = new Ledger(folder());
         var legacy = a.Snapshot();
         var card = new Entry { Kind="wallet", Date="2024-01-01", Name="Card", Amount=1000 };
@@ -66,7 +65,7 @@ internal static class FinanceTests
 
         // Two separate IDs can describe the same monthly limit after an offline edit.
         var leftPath=folder();
-        var left=new Ledger(leftPath);left.ClearExamples();
+        var left=new Ledger(leftPath);
         var right=new Ledger(folder());right.Merge(left.Snapshot());
         var february=new Entry { Kind="budget", Date="2024-02-01", Name="Travel", Category="Travel", Amount=440 };
         var march=new Entry { Kind="budget", Date="2024-03-01", Name="Travel", Category="Travel", Amount=715 };

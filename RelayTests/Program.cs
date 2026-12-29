@@ -44,7 +44,6 @@ try
     {
         var path=Dir(folder);
         var book=new Ledger(path,LocalVault.Open(path));
-        book.ClearExamples();
         return book;
     }
     var a=BookAt("desktop");var b=BookAt("phone");var c=BookAt("tablet");

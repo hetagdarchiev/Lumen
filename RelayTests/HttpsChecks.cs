@@ -17,7 +17,6 @@ internal static class HttpsChecks
         {
             string folder = PathFor(role);
             var ledger = new Ledger(folder,LocalVault.Open(folder));
-            ledger.ClearExamples();
             return ledger;
         }
 

@@ -75,7 +75,6 @@ public sealed partial class LumenView
             MenuItem("Cloud",Tr("Через интернет"),cloud.Enabled?Tr(cloud.Status):Tr("Свой сервер · по желанию"),OnlinePanel),Rule(),
             FamilyPanel(),Rule(),MenuItem("UserRound",prefs.Name==""?Tr("Мой профиль"):prefs.Name,Tr("Имя и валюта · ")+prefs.Currency,ProfileEditor)));
         var list=Col(6,Heading(Tr("Данные")));
-        if(prefs.Demo){list.Children.Add(MenuItem("Sparkles",Tr("Убрать примеры"),Tr("Сохранить свои записи"),Clean));list.Children.Add(Rule());}
         if(ledger.Vault!=null){
             list.Children.Add(MenuItem("LockKeyhole",Tr("Безопасность"),Tr("Шифрование и блокировка"),Security));
             list.Children.Add(Rule());
@@ -98,8 +97,12 @@ public sealed partial class LumenView
     void Pairing(){
         pairCode=sync.Code;pairMode=sync.Mode;
         var status=pairStatus=T(LocalStatus(sync.Status),15,accent,610,true);
-        var body=Col(14,status,T(Tr("Откройте Люмен на обоих устройствах в одной домашней сети. После подключения изменения будут передаваться автоматически, пока приложения работают."),14,muted,450,true));
-        body.Children.Add(T(Tr("Личная синхронизация передаёт все записи. Для доступа только к выбранным подпискам используйте раздел «Семья»."),14,accent,510,true));
+        var body=Col(12,status);
+        bool desktop=!OperatingSystem.IsAndroid()&&!OperatingSystem.IsIOS();
+        if(sync.Mode=="off"&&desktop)
+        {
+            body.Children.Add(T(Tr("Создайте код для своего телефона в доверенной домашней сети. Если Windows запросит сетевой доступ, выберите только частные сети."),14,muted,450,true));
+        }
         if(sync.Mode=="off"){
             var code=Input("",Tr("Адрес и код с компьютера"),155);code.Name="PairingCode";
             code.TextWrapping=TextWrapping.Wrap;code.AcceptsReturn=false;
@@ -116,13 +119,16 @@ public sealed partial class LumenView
                 }
                 catch(Exception e){status.Text=Tr(e.Message);Alert(e.Message);}
             }
-            if(!OperatingSystem.IsAndroid()&&!OperatingSystem.IsIOS()){
+            if(desktop){
                 body.Children.Add(Primary(Tr("Создать код на этом ПК"),()=>LinkDevices(true),"Monitor"));
                 body.Children.Add(Rule());
             }
+            body.Children.Add(ScanButtons(QrSource.Sync));
+            body.Children.Add(T(Tr("Покажите QR-код на другом устройстве. Для связи с ПК откройте на нём «Синхронизация» → «Создать код на этом ПК»."),14,muted,450,true));
+            body.Children.Add(Rule());
             body.Children.Add(Field(Tr("Подключиться к другому ПК"),code));
-            body.Children.Add(ScanButtons(code));
             body.Children.Add(Soft(Tr("Подключиться"),()=>LinkDevices(false)));
+            body.Children.Add(T(Tr("Личная синхронизация передаёт все записи. Для доступа только к выбранным подпискам используйте раздел «Семья»."),14,accent,510,true));
             body.Children.Add(T(Tr("Записи объединятся. При одновременной правке одной записи сохранится последняя версия. Перед подключением можно сохранить резервную копию."),13,muted,420,true));
         }else{
             if(sync.Mode=="host"&&sync.Code.Length>0){
@@ -130,7 +136,7 @@ public sealed partial class LumenView
                 if(App.QrCode!=null){
                     using var bytes=new MemoryStream(App.QrCode(pairCode));
                     body.Children.Add(Center(new Image{Source=new Bitmap(bytes),Width=205,Height=205}));
-                    body.Children.Add(T(Tr("Скопируйте текст из QR-кода камерой телефона или введите строку целиком."),13,muted,450,true));
+                    body.Children.Add(T(Tr("На телефоне откройте «Ещё» → «Синхронизация» → «Сканировать QR». Сверьте адрес и подтвердите подключение."),14,muted,450,true));
                 }
                 body.Children.Add(Field(Tr("Код для второго устройства"),text));
                 async void Copy(){
@@ -141,7 +147,10 @@ public sealed partial class LumenView
                 body.Children.Add(T(Tr("Код даёт доступ к вашим данным. Используйте его только на собственных устройствах."),13,muted,450,true));
             }
             body.Children.Add(Soft(Tr("Отключить и забыть связь"),()=>Ask(Tr("Отключить связь?"),Tr("Записи останутся на устройствах. Для нового сопряжения понадобится код."),Tr("Отключить"),sync.Stop)));
+            body.Children.Add(Rule());
+            body.Children.Add(ScanButtons(QrSource.Sync));
         }
+        body.Children.Add(T(Tr("Откройте Люмен на обоих устройствах в одной домашней сети. После подключения изменения будут передаваться автоматически, пока приложения работают."),13,muted,450,true));
         Modal(Tr("Синхронизация"),body);
     }
     static FilePickerSaveOptions ExportOptions(string ext,DateTime day,bool android)

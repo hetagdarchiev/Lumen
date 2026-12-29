@@ -71,14 +71,16 @@ public sealed class CloudSync : IDisposable
         return new CloudAccount(handle,RandomNumberGenerator.GetBytes(32),0);
     });
 
-    public Task JoinAsync(string invitation)=>Connect(token=>
+    internal static CloudAccount ParseInvitation(string invitation,bool test)
     {
         var words=invitation.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
         if(words.Length!=4||words[0]!="L2"||!RelayAccess.ValidToken(words[2])||!RelayAccess.ValidToken(words[3]))
             throw new InvalidDataException(RelayAccess.Invalid);
         var handle=new RelayAccess(RelayAccess.Address(words[1],test),words[2],"");
-        return Task.FromResult(new CloudAccount(handle,Convert.FromHexString(words[3]),0));
-    });
+        return new CloudAccount(handle,Convert.FromHexString(words[3]),0);
+    }
+
+    public Task JoinAsync(string invitation)=>Connect(_=>Task.FromResult(ParseInvitation(invitation,test)));
 
     public void Resume()
     {

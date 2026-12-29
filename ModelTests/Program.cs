@@ -3,7 +3,7 @@ using Lumen;
 
 if (args.Contains("--print-examples"))
 {
-    Console.WriteLine(LedgerJson.Write(Examples.Build(new DateTime(2026, 12, 29))));
+    Console.WriteLine(LedgerJson.Write(LegacyExamplesTests.Build(new DateTime(2026, 12, 29))));
     return;
 }
 
@@ -43,16 +43,10 @@ try
     var location = Folder();
     var a = new Ledger(location);
     var b = new Ledger(Folder());
-    Check(a.Entries.Count == 121 && a.Entries.Count(x => x.Kind == "tx") == 108 &&
-          a.Entries.Count(x => x.Kind == "tasks") == 8 && a.Profile.Demo, "demo defaults");
-    Check(!a.Merge(b.Snapshot()) && !b.Merge(a.Snapshot()), "fresh devices agree on examples");
-    Check(a.Entries.Select(e=>e.Id).SequenceEqual(Enumerable.Range(1,121).Reverse().Select(i=>"demo-"+i)),
-        "demo ordering uses numeric suffixes");
-    string month = Entry.Iso(DateTime.Today)[..7];
-    var recent = a.Entries.Where(x => x.Kind == "tx" && x.Date.StartsWith(month)).ToList();
-    Check(recent.Where(x => x.Type == "out").Sum(x => x.Amount) == 69320m &&
-        recent.Where(x => x.Type == "in").Sum(x => x.Amount) == 162500m, "demo totals");
-    Check(Examples.Build(new DateTime(2024, 3, 1)).Rows.Count == 121, "first day of month");
+    Check(a.Entries.Count == 0 && !a.Profile.Demo && !a.Snapshot().Contains("demo-") &&
+        new Ledger(location).Snapshot() == a.Snapshot(), "fresh journal is empty across restarts");
+    Check(!a.Merge(b.Snapshot()) && !b.Merge(a.Snapshot()), "fresh devices agree on an empty journal");
+    LegacyExamplesTests.Run(Folder, Check, Reject);
 
     var sub = new Entry { Kind = "subs", Name = "Облако", Amount = 123.45m, Date = "2024-01-31" };
     a.Save(sub);
@@ -75,14 +69,12 @@ try
     p.Name = "mutated";
     a.Entries[0].Name = "mutated";
     Check(a.Profile.Name == "Даша" && a.Entries.All(x => x.Name != "mutated"), "getters are detached");
-    a.ClearExamples();
     var state = a.Snapshot();
-    a.ClearExamples();
     a.Save(a.Profile);
     a.Save(a.Entries.Single());
     Check(a.Snapshot() == state && !a.Profile.Demo && a.Entries.Count == 1, "idempotent saves");
     Check(new Ledger(location).Snapshot() == state, "atomic reload");
-    Check(b.Merge(state) && !b.Profile.Demo && b.Profile.Currency == "EUR" && b.Entries.Count == 1, "demo cleanup synchronizes");
+    Check(b.Merge(state) && !b.Profile.Demo && b.Profile.Currency == "EUR" && b.Entries.Count == 1, "first personal entry synchronizes");
     Same(a, b, "profile convergence");
 
     a.Save(new Entry {Id="task-a", Kind="tasks", Name="С телефона", Time="00:00"});
@@ -155,7 +147,6 @@ try
     // A form can stay open while a remote device changes or removes its source.
     var editDir = Folder();
     var editor = new Ledger(editDir);
-    editor.ClearExamples();
     var peer = new Ledger(Folder());
     var task = new Entry { Kind = "tasks", Name = "Встреча", Time = "10:00" };
     editor.SaveEdit(task, null);
@@ -220,7 +211,6 @@ try
     var phoneDir = Folder();
     var phone = new Ledger(phoneDir);
     var desktop = new Ledger(Folder());
-    phone.ClearExamples();
     var plan = new Entry { Id = new string('s', 128), Kind = "subs", Name = "Видео", Amount = 300m, Date = "2024-01-31" };
     phone.SaveEdit(plan, null);
     desktop.Merge(phone.Snapshot());
@@ -270,7 +260,6 @@ try
     }
 
     var parallel = new Ledger(Folder());
-    parallel.ClearExamples();
     Parallel.For(0, 30, i => {
         var item = new Entry {Id="parallel-"+i, Kind="tasks",Name="Задача " + i};
         parallel.Save(item);
@@ -283,7 +272,8 @@ try
 
     string failureDir = Folder();
     var failing = new Ledger(failureDir);
-    var demoService = failing.Entries.First(e => e.Kind == "subs" && e.Active);
+    failing.Save(new Entry { Kind = "subs", Name = "Music", Amount = 12.34m });
+    var retryService = failing.Entries.Single();
     var saved = failing.Snapshot();
     string file = Path.Combine(failureDir, "ledger.json");
     string prior = Path.Combine(failureDir, "prev.json");
@@ -292,14 +282,14 @@ try
     try
     {
         bool failed = false;
-        try { failing.ClearExamples(); }
+        try { failing.Delete(retryService.Id); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failed = true; }
         Check(failed && failing.Snapshot()==saved && File.ReadAllText(prior)==saved &&
               !Directory.EnumerateFiles(failureDir,"*.tmp").Any(),"failed commit leaves previous state intact");
         failed = false;
-        try { failing.Renew(demoService, true); }
+        try { failing.Renew(retryService, true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failed = true; }
-        Check(failed && failing.Snapshot() == saved && failing.Entries.Single(e => e.Id == demoService.Id).Date == demoService.Date &&
+        Check(failed && failing.Snapshot() == saved && failing.Entries.Single(e => e.Id == retryService.Id).Date == retryService.Date &&
             File.ReadAllText(prior) == saved && !Directory.EnumerateFiles(failureDir, "*.tmp").Any(),
             "failed renewal commit leaves no new date or partial expense");
     }
@@ -308,11 +298,10 @@ try
         Directory.Delete(file);
         File.Move(prior,file);
     }
-    failing.Renew(demoService, true);
-    Check(failing.Entries.Count(e => e.Kind == "tx" && e.Name == demoService.Name) == 1,
+    failing.Renew(retryService, true);
+    Check(failing.Entries.Count(e => e.Kind == "tx" && e.Name == retryService.Name) == 1,
         "renewal can be retried after a failed write");
-    failing.ClearExamples();
-    Check(failing.Entries.Count == 0, "sample subscription creates only a sample expense");
+    Check(new Ledger(failureDir).Entries.Count == 2, "subscription and expense survive restart");
     FamilyBoardTests.Run(Folder, Check, Reject);
     HouseholdTests.Run(Folder, Check, Reject);
     FinanceTests.Run(Folder, Check, Reject);

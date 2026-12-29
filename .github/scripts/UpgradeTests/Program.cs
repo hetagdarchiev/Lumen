@@ -114,10 +114,11 @@ for (int n = 1; n <= 2; n++)
         throw new Exception("The original journal was not preserved byte for byte");
     var migrated = new Ledger(copy, vault);
     var rows = migrated.Entries;
-    if (migrated.Profile.Name != marker || rows.Single(e => e.Id == ids["tx"]).Amount != 45.67m ||
+    if (rows.Count != 3 || migrated.Profile.Demo || migrated.Profile.Name != marker ||
+        rows.Single(e => e.Id == ids["tx"]).Amount != 45.67m ||
         rows.Single(e => e.Id == ids["subs"]).Amount != 789.01m || !rows.Single(e => e.Id == ids["tasks"]).Done)
         throw new Exception("Unexpected values after import");
-    Console.WriteLine($"OK {ReleaseCheck.Current} launch {n} retained the entire 1.3.0 journal and three inserted records");
+    Console.WriteLine($"OK {ReleaseCheck.Current} launch {n} preserved the original journal and shows only the three inserted records");
 }
 
 [SupportedOSPlatform("windows")]

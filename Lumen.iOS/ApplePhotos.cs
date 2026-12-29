@@ -11,7 +11,7 @@ namespace Lumen.iOS;
 
 static class ApplePhotos
 {
-    internal static Task<byte[]?> Capture()
+    internal static UIViewController CameraPresenter()
     {
         if(!UIImagePickerController.IsSourceTypeAvailable(UIImagePickerControllerSourceType.Camera))
             throw new InvalidDataException(Tr("Камера недоступна. Выберите снимок из файла."));
@@ -20,7 +20,12 @@ static class ApplePhotos
             if(scene is UIWindowScene windowScene&&scene.ActivationState==UISceneActivationState.ForegroundActive)
                 presenter=windowScene.Windows.FirstOrDefault(w=>w.IsKeyWindow)?.RootViewController;
         while(presenter?.PresentedViewController!=null)presenter=presenter.PresentedViewController;
-        if(presenter==null)throw new IOException();
+        return presenter??throw new InvalidDataException(Tr("Камера недоступна. Выберите снимок из файла."));
+    }
+
+    internal static Task<byte[]?> Capture()
+    {
+        var presenter=CameraPresenter();
         var result=new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var picker=new UIImagePickerController{SourceType=UIImagePickerControllerSourceType.Camera,AllowsEditing=false};
         picker.FinishedPickingMedia+=(_,e)=>

@@ -95,22 +95,29 @@ public sealed partial class LanSync : IDisposable
         return Begin(settings, true, false);
     }
 
-    public Task ConnectAsync(string code)
+    // Shared by manual entry and the offline QR preview. Parsing never starts a session.
+    internal static LanSettings ParseLocal(string code, bool family, bool loopback)
     {
-        code = code.Trim();
-        if(family&&code.StartsWith("F2 ",StringComparison.Ordinal))return JoinRelay(code);
         if (code.StartsWith("F1 ", StringComparison.Ordinal) != family)
             throw new InvalidOperationException(BadCode);
         if (family) code = code[3..];
         var parts = code.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 2 || !IPEndPoint.TryParse(parts[0], out var ep) ||
-            ep.Port < 1024 || !Allowed(ep.Address))
+            ep.Port < 1024 || !Allowed(ep.Address,loopback))
             throw new InvalidOperationException(BadCode);
         var secret = new string(parts[1].Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray())
             .ToUpperInvariant().Replace('O', '0').Replace('I', '1').Replace('L', '1');
         if (!ValidSecret(secret)) throw new InvalidOperationException(BadCode);
-        var target = new LanSettings(ep.Address.ToString(), ep.Port, secret, null, null, family);
+        return new LanSettings(ep.Address.ToString(), ep.Port, secret, null, null, family);
+    }
+
+    public Task ConnectAsync(string code)
+    {
+        code = code.Trim();
+        if(family&&code.StartsWith("F2 ",StringComparison.Ordinal))return JoinRelay(code);
+        var target = ParseLocal(code,family,loopback);
         if (!family) return Begin(target, false, false);
+        string secret = target.Secret;
         Session session;
         bool relocate;
         lock (gate)
@@ -386,7 +393,8 @@ public sealed partial class LanSync : IDisposable
         finally { session.Stop.Dispose(); }
     }
 
-    bool Allowed(IPAddress ip) => loopback
+    bool Allowed(IPAddress ip) => Allowed(ip, loopback);
+    static bool Allowed(IPAddress ip,bool loopback) => loopback
         ? ip.AddressFamily == AddressFamily.InterNetwork && IPAddress.IsLoopback(ip)
         : IsLocalAddress(ip);
 

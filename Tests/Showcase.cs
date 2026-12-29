@@ -36,18 +36,18 @@ internal static class Showcase
         profile.Name=Word("Alex","Алексей");
         profile.Payday=today.AddDays(14).Day;
         seeded.Save(profile);
-        if(english)
+        // Use the historical fixture only for the explicit --showcase run.
+        foreach(var item in LegacyExamples.Rows(today))
         {
-            foreach(var item in seeded.Entries.AsEnumerable().Reverse())
+            if(english)
             {
                 if(item.Kind=="tx")item.Amount=decimal.Round(item.Amount/40,2);
                 else if(item.Kind=="subs")item.Amount=item.Name switch{
                     "Spotify Premium"=>10.99m,"YouTube Premium"=>13.99m,"iCloud+"=>2.99m,
                     "Figma"=>144m,_=>7.99m
                 };
-                else continue;
-                seeded.Save(item);
             }
+            seeded.Save(item);
         }
         seeded.Save(new Entry(){Kind="wallet",Name=Word("Travel card","Карта для поездок"),Amount=Cost(1280,38000)});
         seeded.Save(new Entry(){Kind="wallet",Name=Word("Cash","Наличные"),Amount=Cost(135,4200)});

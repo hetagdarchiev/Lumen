@@ -664,5 +664,14 @@
   "Файл сохранён": "File saved",
   "Не удалось прочитать файл.": "Could not read the file.",
   "Не удалось записать изменения. Проверьте доступ к файлам и свободное место.": "Could not save your changes. Check file permissions and available space.",
-  "Регулярные операции отложены. Проверьте размер журнала и свободное место.": "Recurring transactions are on hold. Check your journal size and available storage."
+  "Регулярные операции отложены. Проверьте размер журнала и свободное место.": "Recurring transactions are on hold. Check your journal size and available storage.",
+  "Наведите камеру на QR-код Люмена": "Point the camera at a Lumen QR code",
+  "Нет доступа к камере. Разрешите его в настройках или выберите QR из файла.": "Camera access is off. Allow it in Settings or open a QR image.",
+  "Создайте код для своего телефона в доверенной домашней сети. Если Windows запросит сетевой доступ, выберите только частные сети.": "Create a code for your phone on a trusted home network. If Windows requests network access, select private networks only.",
+  "Покажите QR-код на другом устройстве. Для связи с ПК откройте на нём «Синхронизация» → «Создать код на этом ПК».": "Show the QR code on the other device. On a PC, choose Sync → Create code on this PC.",
+  "На телефоне откройте «Ещё» → «Синхронизация» → «Сканировать QR». Сверьте адрес и подтвердите подключение.": "On your phone, open More → Sync → Scan QR code. Check the address and confirm.",
+  "Личная синхронизация": "Personal sync",
+  "Все записи на ваших устройствах объединятся. Подключайтесь только по коду со своего устройства.": "This will merge all records on your devices. Only use a code from a device you own.",
+  "Синхронизация по QR": "Sync by QR code",
+  "На этом устройстве уже есть семья.": "This device is already in a family."
 }

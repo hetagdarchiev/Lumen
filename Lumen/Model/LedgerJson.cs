@@ -1,6 +1,7 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -200,6 +201,32 @@ internal static class LedgerJson
         return e;
     }
 
+    // Only the native factory records had a zero write timestamp. Require
+    // corroborating dates and an exact match of all persisted fields as well.
+    // Filter on read (including old peers/imports), without a delete marker
+    // that could override edits made on another device.
+    private static void FilterLegacyExamples(Book book)
+    {
+        // Rows 107–121 used the creation day plus a fixed offset.
+        ReadOnlySpan<int> offsets = [0, 0, 1, 4, 7, 11, 19, 0, 0, 0, 0, 1, 2, 4, 6];
+        var days = new List<DateTime>(offsets.Length);
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            string id = "demo-" + (107 + i).ToString(CultureInfo.InvariantCulture);
+            if (book.Rows.TryGetValue(id, out var row) && row is { Modified: 0, Value: { } e })
+                days.Add(DateTime.ParseExact(e.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(-offsets[i]));
+        }
+        var best = days.GroupBy(d => d).MaxBy(g => g.Count());
+        if (best == null || best.Count() < 2 || best.Count() * 2 <= days.Count ||
+            best.Key.Year is < 1901 or > 9998) return;
+        foreach (var expected in LegacyExamples.Rows(best.Key))
+        {
+            if (book.Rows.TryGetValue(expected.Id, out var row) && row is { Modified: 0, Value: { } e } &&
+                e.Kind == expected.Kind && Text(e) == Text(expected))
+                book.Rows.Remove(expected.Id);
+        }
+    }
+
     internal static Book Parse(string json, bool allowLegacy)
     {
         if (string.IsNullOrWhiteSpace(json)) throw Invalid();
@@ -226,6 +253,7 @@ internal static class LedgerJson
             p.Validate();
 
             var stamps = new Dictionary<string, long>(StringComparer.Ordinal);
+            List<string>? legacyCleanup = null;
             bool native = root.TryGetProperty("_lumen", out var meta);
             if (native)
             {
@@ -234,8 +262,14 @@ internal static class LedgerJson
                 foreach (var field in meta.GetProperty("modified").EnumerateObject())
                     if (!stamps.TryAdd(field.Name, Stamp(field.Value))) throw Invalid();
                 foreach (var field in meta.GetProperty("deleted").EnumerateObject())
-                    if (!Entry.ValidId(field.Name) || !book.Rows.TryAdd(field.Name, new Change(Stamp(field.Value), null)))
+                {
+                    var stamp = Stamp(field.Value);
+                    if (!Entry.ValidId(field.Name) || !book.Rows.TryAdd(field.Name, new Change(stamp, null)))
                         throw Invalid();
+                    // Pre-2.1 peers inferred a blanket cleanup with stamp 1
+                    // on receiving demo=false. Explicit deletes use UTC ticks.
+                    if (stamp == 1 && Book.IsExample(field.Name)) (legacyCleanup ??= []).Add(field.Name);
+                }
             }
             else
             {
@@ -257,6 +291,12 @@ internal static class LedgerJson
                 }
             }
             if (stamps.Count != 0) throw Invalid();
+            // Validate duplicate IDs first, then ignore inferred deletions
+            // so that a legacy peer cannot erase an edited copy elsewhere.
+            if (legacyCleanup != null)
+                foreach (var id in legacyCleanup) book.Rows.Remove(id);
+            if (native && p.Demo) FilterLegacyExamples(book);
+            book.UpdateDemo();
             return book;
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or FormatException or

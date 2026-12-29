@@ -19,6 +19,11 @@ public sealed partial class MainActivity
     public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
     {
         base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == CameraPermissionRequest)
+        {
+            cameraPermission?.TrySetResult(grantResults.Length != 0 && grantResults[0] == Permission.Granted);
+            cameraPermission = null;
+        }
         if (requestCode == 601)
         {
             pending?.TrySetResult(grantResults.Length != 0 && grantResults[0] == Permission.Granted);

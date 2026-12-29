@@ -39,7 +39,7 @@ public sealed partial class LumenView
                 finally{body.IsEnabled=true;}
             }
             body.Children.Add(Field(Tr("Код для второго устройства"),code));
-            body.Children.Add(ScanButtons(code));
+            body.Children.Add(ScanButtons(QrSource.Cloud));
             body.Children.Add(Primary(Tr("Подключиться"),()=>Connect(false),"Cloud"));
             body.Children.Add(Rule());
             body.Children.Add(T(Tr("Создать подключение"),16,ink,610));

@@ -22,7 +22,6 @@ internal static class FamilyIntegration
             folder = Path.Combine(root, name);
             Secret = "PRIVATE-" + name;
             Db = new Ledger(folder,LocalVault.Open(folder));
-            Db.ClearExamples();
             Db.Save(new Profile { Name = Secret, Currency = currency, Privacy = true });
             Db.Save(new Entry { Kind = "tx", Amount = 123456.78m, Name = Secret + "-PAYMENT", Note = Secret + "-NOTE" });
             Db.Save(new Entry { Kind = "tasks", Name = Secret + "-TASK" });
@@ -204,7 +203,6 @@ internal static class FamilyIntegration
             new(path, ledger.Snapshot, json => { ledger.Merge(json); return Task.CompletedTask; }, loopbackOnly: true);
         string mirrorPath = Path.Combine(root, "personal-copy");
         var mirror = new Ledger(mirrorPath);
-        mirror.ClearExamples();
         using var personalHost = Personal(Path.Combine(root, "desktop"), owner.Db);
         using var personalClient = Personal(mirrorPath, mirror);
         await personalHost.StartHostAsync();

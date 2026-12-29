@@ -1,4 +1,4 @@
-// For a new sample profile on a disposable GitHub runner only.
+// For a new, empty profile on a disposable GitHub runner only.
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -80,13 +80,13 @@ struct CheckMacWindow {
                 if !seen { print("Found a native Lumen window"); seen = true }
                 if !canRead { print("Runner allows a window check only. No screen read attempted."); return }
                 if try await dashboard(pid, number, output) {
-                    print("Verified sample dashboard labels with Vision")
+                    print("Verified first-run dashboard labels with Vision")
                     return
                 }
             }
             try await Task.sleep(nanoseconds: 500_000_000)
         }
-        print(seen ? "The test dashboard labels were not visible" : "No visible window for this process")
+        print(seen ? "The first-run dashboard labels were not visible" : "No visible window for this process")
         exit(1)
     }
 }

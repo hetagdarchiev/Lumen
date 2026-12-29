@@ -26,7 +26,6 @@ internal static class ModernTests
         Set(dir,"ru");
         var vault=LocalVault.Open(dir);
         var original=new Ledger(dir,vault);
-        original.ClearExamples();
         var profile=original.Profile;
         profile.Payday=12;
         original.Save(profile);
@@ -140,8 +139,8 @@ internal static class ModernTests
                 new Ledger(dir,LocalVault.Open(dir,pin:"525256")).Entries.All(x=>x.Name!="Store"),"review receipt before committing");
             Click("Добавить");
             Check(new Ledger(dir,LocalVault.Open(dir,pin:"525256")).Entries.Single(x=>x.Name=="Store").Amount==127.50m,"edited receipt posts only on confirmation");
-            Check(ReleaseCheck.Current==new Version(2,0,1)&&
-                ReleaseCheck.Parse("""{"tag_name":"v2.1.0","body":"https://invalid.example"}"""u8.ToArray())>ReleaseCheck.Current,
+            Check(ReleaseCheck.Current==new Version(2,1,0)&&
+                ReleaseCheck.Parse("""{"tag_name":"v2.1.1","body":"https://invalid.example"}"""u8.ToArray())>ReleaseCheck.Current,
                 "update check only accepts a release version");
             foreach(string tag in new[]{"v1","v5.0.0-beta","https://invalid.example","1.2.3.4","2.1.0 "})
             {
@@ -152,9 +151,9 @@ internal static class ModernTests
             }
 
             const string releaseTags="https://github.com/hetagdarchiev/Lumen/releases/tag/";
-            Check(ReleaseCheck.ParseLocation(releaseTags+"v2.0.1")==ReleaseCheck.Current,"public latest release header");
-            foreach(string? location in new[]{null,"/releases/tag/v2.0.1","http://github.com/hetagdarchiev/Lumen/releases/tag/v2.0.1",
-                "https://github.com/other/Lumen/releases/tag/v2.0.1",releaseTags+"v2.0.1#url",releaseTags+"v2.1.0-beta",releaseTags+"v2.0.1/next"})
+            Check(ReleaseCheck.ParseLocation(releaseTags+"v2.1.0")==ReleaseCheck.Current,"public latest release header");
+            foreach(string? location in new[]{null,"/releases/tag/v2.1.0","http://github.com/hetagdarchiev/Lumen/releases/tag/v2.1.0",
+                "https://github.com/other/Lumen/releases/tag/v2.1.0",releaseTags+"v2.1.0#url",releaseTags+"v2.1.0-beta",releaseTags+"v2.1.0/next"})
             {
                 bool bad=false;
                 try{ReleaseCheck.ParseLocation(location);}

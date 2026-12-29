@@ -30,6 +30,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.Ap
         NativeFeatures.DeviceKeys=PhoneKeys.Instance;
         NativeFeatures.Biometrics=new PhoneBiometrics(this);
         NativeFeatures.Camera=Capture;
+        NativeFeatures.ScanQr=ScanQr;
         NativeFeatures.ReadReceipt=OfflineOcr.Read;
         NativeFeatures.PrepareMobile=PrepareMobile;
         base.OnCreate(savedInstanceState);
@@ -106,6 +107,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.Ap
 
     protected override void OnPause()
     {
+        qrScanner?.Cancel();
         CoverPreview(true);
         base.OnPause();
     }
@@ -119,6 +121,8 @@ public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.Ap
     protected override void OnStop()
     {
         started=false;
+        cameraPermission?.TrySetCanceled();
+        cameraPermission=null;
         NativeFeatures.Background();
         family?.Hidden(this);
         base.OnStop();
@@ -126,8 +130,11 @@ public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.Ap
 
     protected override void OnDestroy()
     {
+        qrScanner?.Cancel();
+        cameraPermission?.TrySetCanceled();
         pending?.TrySetResult(false);
         capture?.TrySetResult(null);
+        ClearCapture();
         family?.Detach(this);
         // The foreground service can outlive an activity. Do not retain it
         // through delegates, or clear hooks already set by a new instance.
@@ -135,6 +142,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity<global::Lumen.Ap
         {
             NativeFeatures.PrepareMobile=null;
             NativeFeatures.Camera=null;
+            NativeFeatures.ScanQr=null;
             NativeFeatures.Biometrics=null;
         }
         base.OnDestroy();

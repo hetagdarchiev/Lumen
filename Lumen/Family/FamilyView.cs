@@ -204,7 +204,7 @@ public sealed partial class LumenView
             }catch(Exception e){if(!closed){Alert(FamilyStatus(e.Message),5200);Refresh();}}
         }
         return Col(10,Field(update?Tr("Новый адрес с прежним кодом"):Tr("Код приглашения от организатора"),input),
-            ScanButtons(input),
+            ScanButtons(QrSource.Family),
             T(update ? Tr("Попросите организатора открыть ваше приглашение. Вставьте обновлённую строку F1 целиком.") :
                 Tr("F1 подключает по Wi-Fi. F2 подключает через сервер организатора."),13,muted,450,true),
             Primary(Tr("Подключиться"),Join,"Wifi"));

@@ -11,7 +11,6 @@ internal static class HouseholdTests
         var vault=LocalVault.Open(dir);
         var parent=new Ledger(dir,vault);
         var child=new Ledger(guest);
-        parent.ClearExamples();child.ClearExamples();
         var shared=new Entry{Name="Streaming",Kind="subs",Amount=199.99m};
         var hidden=new Entry{Name="TOP-SECRET",Kind="subs",Amount=17.33m};
         parent.Save(shared);parent.Save(hidden);

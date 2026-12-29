@@ -53,6 +53,13 @@ internal static class MobileLayoutTests
                 try
                 {
                     Layout();
+                    foreach(int page in new[]{1,2,3})
+                    {
+                        Call("Go",page);
+                        Layout();
+                        Label("Пока нет записей");
+                        Label("+ Добавить");
+                    }
                     Call("Go",7);
                     CheckQr();
                     Call("Go",6);

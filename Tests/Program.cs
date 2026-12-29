@@ -23,6 +23,7 @@ if(args.Contains("--showcase")){Showcase.Run(path,outdir);return;}
 if(args.Contains("--phone")){MobileLayoutTests.Run(path);return;}
 if(args.Contains("--shortcuts")){ShortcutTests.Run(path);return;}
 if(args.Contains("--modern")){ModernTests.Run(path,outdir);return;}
+if(args.Contains("--qr")){QrJoinTests.Run(path,outdir);return;}
 foreach(var w in new[]{1250,390,840,340}){
  var folder=Path.Combine(path,w.ToString());
  Directory.CreateDirectory(folder);
@@ -38,6 +39,10 @@ foreach(var w in new[]{1250,390,840,340}){
  }
  void Run(string method,params object?[] args)=>typeof(LumenView).GetMethod(method,BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(ui,args);
  Draw("home");
+ var fresh = new Ledger(folder);
+ if(fresh.Profile.Demo || fresh.Entries.Count != 0 ||
+    ui.GetVisualDescendants().OfType<TextBlock>().Any(x=>x.Text is "Демо-данные" or "Убрать примеры"))
+    throw new Exception("New profile contains sample data or controls");
  for(int n=1;n<9;n++){Run("Go",n); Draw("screen"+n);}
  Run("Pairing"); Draw("pair");
  Run("Go",0);
@@ -52,6 +57,7 @@ foreach(var w in new[]{1250,390,840,340}){
    Draw("saved-"+k);
  }
  var db=new Ledger(Path.Combine(path,w.ToString()));
+ if(db.Entries.Count != 3)throw new Exception("Expected exactly three user-created rows");
  foreach(var name in new[]{"Тестовая покупка","Перезвонить","Подписка для теста"})if(!db.Entries.Any(e=>e.Name==name))throw new Exception("Missing "+name);
  string before=db.Snapshot();
  if(w==390){
@@ -223,6 +229,7 @@ foreach (bool supported in new[] { false, true })
 }
 
 ModernTests.Run(path,outdir);
+QrJoinTests.Run(path,outdir);
 MobileLayoutTests.Run(path);
 ShortcutTests.Run(path);
 

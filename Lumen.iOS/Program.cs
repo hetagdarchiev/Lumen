@@ -22,6 +22,7 @@ public static class Program
         NativeFeatures.DeviceKeys=keys;
         NativeFeatures.Biometrics=keys;
         NativeFeatures.Camera=ApplePhotos.Capture;
+        NativeFeatures.ScanQr=AppleQrScanner.Scan;
         NativeFeatures.ReadReceipt=ApplePhotos.Read;
         LanSync.AppleWifiInterface = () => Volatile.Read(ref wifiName);
         Wifi.SetQueue(DispatchQueue.MainQueue);

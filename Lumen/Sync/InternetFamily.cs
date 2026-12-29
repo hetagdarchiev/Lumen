@@ -30,13 +30,18 @@ public sealed partial class LanSync
         catch{ /* Local revocation is immediate even while the relay is offline. */ }
     }
 
-    Task JoinRelay(string code)
+    internal static LanSettings ParseFamilyRelay(string code,bool loopback)
     {
         var parts=code.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
-        if(parts.Length!=5||!RelayAccess.ValidToken(parts[2])||!ValidSecret(parts[3])||
+        if(parts.Length!=5||parts[0]!="F2"||!RelayAccess.ValidToken(parts[2])||!ValidSecret(parts[3])||
             !RelayAccess.ValidToken(parts[4]))throw new InvalidDataException(RelayAccess.Invalid);
         var relay=new RelayAccess(RelayAccess.Address(parts[1],loopback),parts[2],"");
-        var target=new LanSettings("",0,parts[3],Convert.FromHexString(parts[4]),null,true,null,relay);
+        return new LanSettings("",0,parts[3],Convert.FromHexString(parts[4]),null,true,null,relay);
+    }
+
+    Task JoinRelay(string code)
+    {
+        var target=ParseFamilyRelay(code,loopback);
         lock(gate)
         {
             if(identitySaved||current!=null||File.Exists(file))

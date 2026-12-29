@@ -83,10 +83,9 @@ public sealed partial class LumenView
         }
         foreach(int i in new[]{0,1,8,2,7,3,4,5})top.Children.Add(Nav(i));
         var bottom=Col(7);
-        if(prefs.Demo)bottom.Children.Add(Tap(slim?Center(Glyph("Sparkles",muted)):Row(10,Glyph("Sparkles",muted,17),T(Tr("Убрать примеры"),13,muted)),Clean,null,37,slim?0:12,12,Tr("Убрать примеры")));
         bottom.Children.Add(Nav(6));bottom.Children.Add(Rule());
         var avatar=Box(Center(Glyph("UserRound","#143C50")), "#8FDAE4",22);avatar.Height=39;avatar.Width=39;
-        var name=Col(2,T(string.IsNullOrWhiteSpace(prefs.Name)?Tr("Мой профиль"):prefs.Name,14,ink,570),T(prefs.Demo?Tr("Демо-данные"):sync.Mode=="off"?Tr("На устройстве"):Tr("Синхронизация"),12,muted));name.VerticalAlignment=V.Center;
+        var name=Col(2,T(string.IsNullOrWhiteSpace(prefs.Name)?Tr("Мой профиль"):prefs.Name,14,ink,570),T(sync.Mode=="off"?Tr("На устройстве"):Tr("Синхронизация"),12,muted));name.VerticalAlignment=V.Center;
         bottom.Children.Add(Tap(slim?Center(avatar):Across("Auto,10,*",avatar,Gap(),name),ProfileEditor,null,62,slim?0:7,12,Tr("Мой профиль")));
         var pane=Down("*,Auto",Scroll(top),bottom);
         var edge=Box(pane,oled?"#000000":dark?"#DD0D1723":"#E9F9FCFF",0);
@@ -110,10 +109,8 @@ public sealed partial class LumenView
             MenuItem("Wallet",Tr("План"),Tr("Кошельки, бюджет и цели"),()=>Go(8)),
             MenuItem("Users",Tr("Семья"),Tr("Общие подписки и покупки"),()=>Go(7)),
             MenuItem("ChartSpline",Tr("Аналитика"),Tr("Графики и категории"),()=>Go(5)),MenuItem("Settings",Tr("Настройки"),Tr("Оформление и данные"),()=>Go(6)),MenuItem("Wifi",Tr("Синхронизация"),LocalStatus(sync.Status),Pairing),MenuItem("UserRound",Tr("Мой профиль"),prefs.Currency,ProfileEditor));
-        if(prefs.Demo)items.Children.Add(MenuItem("Sparkles",Tr("Убрать примеры"),Tr("Сохранить свои записи"),Clean));
         Modal(Tr("Ещё"),items);
     }
-    void Clean()=>Ask(Tr("Убрать примеры?"),Tr("Демонстрационные записи будут удалены на связанных устройствах. Ваши записи сохранятся."),Tr("Убрать"),()=>{ledger.ClearExamples();Alert(Tr("Примеры удалены"));});
     Control MenuItem(string icon,string title,string hint,Action f){
         var content=Col(3,T(title,15,ink,570,true),T(hint,13,muted,450,true));content.VerticalAlignment=V.Center;
         var button=Tap(Across("32,*,24",Glyph(icon,accent),content,Glyph("ChevronRight",muted,16)),f,null,0,4);

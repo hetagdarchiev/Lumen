@@ -24,18 +24,6 @@ internal sealed class Book
 
     internal static bool IsExample(string id) => id.StartsWith("demo-", StringComparison.Ordinal);
 
-    internal bool RemoveExamples(long time)
-    {
-        bool changed = false;
-        foreach (var id in Rows.Keys.Where(IsExample).ToArray())
-        {
-            if (Rows[id].Value == null) continue;
-            Rows[id] = new Change(time, null);
-            changed = true;
-        }
-        return changed;
-    }
-
     internal void UpdateDemo() =>
         Settings.Demo = Rows.Any(item => IsExample(item.Key) && item.Value.Value != null);
 }
@@ -64,7 +52,6 @@ public sealed class Ledger
         {
             var raw = vault == null ? File.ReadAllText(file, Encoding.UTF8) : Encoding.UTF8.GetString(vault.Read(file));
             var book = LedgerJson.Parse(raw, allowLegacy: true);
-            book.UpdateDemo();
             Publish(book, LedgerJson.Write(book));
             // A full journal or read-only disk must not make previously
             // verified records inaccessible. Leave the schedule untouched.
@@ -72,7 +59,7 @@ public sealed class Ledger
             catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException)
             { AutoPostDeferred=true; }
         }
-        else Commit(Examples.Build(DateTime.Today));
+        else Commit(new Book());
     }
 
     public List<Entry> Entries
@@ -280,15 +267,6 @@ public sealed class Ledger
         Commit(next);
     }
 
-    public void ClearExamples()
-    {
-        lock (gate)
-        {
-            var next = current.Copy();
-            if (next.RemoveExamples(Now())) Commit(next);
-        }
-    }
-
     public string Snapshot() { lock (gate) return snapshot; }
     public string Export() => Snapshot();
     public bool Merge(string json) => Apply(json, false);
@@ -316,8 +294,6 @@ public sealed class Ledger
                 next.Rows[id] = row;
                 changed = true;
             }
-            // A legacy backup with demo=false has no explicit deletion markers.
-            if (!incoming.Settings.Demo) changed |= next.RemoveExamples(1);
             if (changed)
             {
                 long latest = Math.Max(next.ProfileTime,next.Rows.Values.Select(c=>c.Modified).DefaultIfEmpty().Max());

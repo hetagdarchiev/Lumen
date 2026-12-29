@@ -19,7 +19,6 @@ internal static class VaultTests
             const string text="Private notes — 秘密";
             var old=new Ledger(dir);
             if(OperatingSystem.IsWindows())WindowsSharing(dir,old,check);
-            old.ClearExamples();
             old.Save(new Entry{Name=text,Amount=239});
             var group="family/"+Guid.NewGuid().ToString("N");
             Directory.CreateDirectory(PathFor(group+"/host"));

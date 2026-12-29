@@ -1,4 +1,4 @@
-name: Check the macOS sample dashboard
+name: Check the macOS first-run dashboard
 on:
   workflow_dispatch:
     inputs:

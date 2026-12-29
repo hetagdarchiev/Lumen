@@ -11,7 +11,6 @@ async Task Check(string title,Func<bool> ok){
     if(!ok())throw new Exception(title);
     Console.WriteLine(title+"  "+sw.ElapsedMilliseconds+" ms");
 }
-a.ClearExamples();
 var t=new Entry{Kind="tx",Name="Тест",Amount=290.50M};
 var sub=new Entry{Kind="subs",Name="Облако",Amount=1200M,Period="year",Date=DateTime.Today.AddDays(10).ToString("yyyy-MM-dd"),Lead=3};
 var task=new Entry{Kind="tasks",Name="Уведомление"};
@@ -20,7 +19,7 @@ using var host=Link(a,pc);
 using var client=Link(b,phone);
 await host.StartHostAsync();
 await client.ConnectAsync(host.Code);
-await Check("Two existing records, demo removed",()=>a.Entries.Count==2&&a.Snapshot()==b.Snapshot());
+await Check("Two personal records on fresh journals",()=>a.Entries.Count==2&&a.Snapshot()==b.Snapshot());
 b.Save(sub);
 await Check("Subscription sync phone to desktop",()=>a.Entries.SingleOrDefault(x=>x.Id==sub.Id)?.Monthly==100M);
 if(Alerts.Plan(a.Entries).Length!=2)throw new Exception("Notification schedule");
@@ -38,7 +37,7 @@ var slate=Path.Combine(root,"tablet");
 var c=Open(slate);
 using var tablet=Link(c,slate);
 await tablet.ConnectAsync(host.Code);
-await Check("Three peers converge with samples cleared",()=>a.Snapshot()==b.Snapshot()&&a.Snapshot()==c.Snapshot());
+await Check("Three peers converge",()=>a.Snapshot()==b.Snapshot()&&a.Snapshot()==c.Snapshot());
 var peers=new[]{a,b,c};
 int baseline=a.Entries.Count;
 await Task.WhenAll(peers.Select((db,index)=>Task.Run(()=>{

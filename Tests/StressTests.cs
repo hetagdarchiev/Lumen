@@ -18,7 +18,6 @@ internal static class StressTests
         L10n.Set(path,"en");
         var vault=LocalVault.Open(path);
         var db=new Ledger(path,vault);
-        db.ClearExamples();
         var dates=Enumerable.Range(0,1000).Select(i=>DateTime.Today.AddDays(-i)
             .ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)).ToArray();
         using var sample=JsonDocument.Parse(db.Export());
@@ -71,7 +70,6 @@ internal static class StressTests
             Console.WriteLine($"OK cached tab switching at {count} rows, headless median {samples[samples.Count/2]:0} ms, max {samples[^1]:0} ms");
             var phone=Path.Combine(path,"phone");
             var remote=new Ledger(phone);
-            remote.ClearExamples();
             remote.Merge(ledger.Snapshot());
             var update=remote.Entries.First(t=>t.Id=="row-0");
             update.Amount=876.35m;

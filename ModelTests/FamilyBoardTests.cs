@@ -19,12 +19,7 @@ internal static class FamilyBoardTests
             return path;
         }
 
-        Ledger NewLedger()
-        {
-            var book = new Ledger(folder());
-            book.ClearExamples();
-            return book;
-        }
+        Ledger NewLedger() => new(folder());
         try
         {
             var organizer = NewLedger();

@@ -664,5 +664,14 @@
   "Файл сохранён": "Archivo guardado",
   "Не удалось прочитать файл.": "No se pudo leer el archivo.",
   "Не удалось записать изменения. Проверьте доступ к файлам и свободное место.": "No se pudieron guardar los cambios. Revisa los permisos y el espacio disponible.",
-  "Регулярные операции отложены. Проверьте размер журнала и свободное место.": "Operaciones recurrentes aplazadas. Comprueba el tamaño del registro y el espacio disponible."
+  "Регулярные операции отложены. Проверьте размер журнала и свободное место.": "Operaciones recurrentes aplazadas. Comprueba el tamaño del registro y el espacio disponible.",
+  "Наведите камеру на QR-код Люмена": "Apunta la cámara al código QR de Lumen",
+  "Нет доступа к камере. Разрешите его в настройках или выберите QR из файла.": "Permite el acceso a la cámara en Ajustes o abre una imagen del QR.",
+  "Создайте код для своего телефона в доверенной домашней сети. Если Windows запросит сетевой доступ, выберите только частные сети.": "Crea un código para tu teléfono en una red doméstica de confianza. Si Windows pide acceso a la red, selecciona solo redes privadas.",
+  "Покажите QR-код на другом устройстве. Для связи с ПК откройте на нём «Синхронизация» → «Создать код на этом ПК».": "Muestra el QR en el otro dispositivo. En el PC, ve a Sincronización → Crear código en este PC.",
+  "На телефоне откройте «Ещё» → «Синхронизация» → «Сканировать QR». Сверьте адрес и подтвердите подключение.": "En el teléfono, abre Más → Sincronización → Escanear código QR. Verifica la dirección y confirma.",
+  "Личная синхронизация": "Sincronización personal",
+  "Все записи на ваших устройствах объединятся. Подключайтесь только по коду со своего устройства.": "Se combinarán todos los registros de tus dispositivos. Usa solo códigos de tus propios dispositivos.",
+  "Синхронизация по QR": "Sincronizar con QR",
+  "На этом устройстве уже есть семья.": "Este dispositivo ya pertenece a una familia."
 }

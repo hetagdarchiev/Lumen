@@ -41,13 +41,14 @@ internal static class DesktopPhotos
         string[] paths=OperatingSystem.IsWindows()?
             [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Tesseract-OCR","tesseract.exe")]:
             ["/usr/bin/tesseract","/usr/local/bin/tesseract","/opt/homebrew/bin/tesseract","/opt/local/bin/tesseract"];
-        var exe=paths.FirstOrDefault(File.Exists);
+        var exe=paths.FirstOrDefault(path=>Path.IsPathFullyQualified(path)&&File.Exists(path));
         if(exe==null)throw Unavailable();
         var code=language switch{"ru"=>"rus","es"=>"spa","zh"=>"chi_sim","ja"=>"jpn",_=>"eng"};
         async Task<string?> Run(string lang)
         {
             var psi=new ProcessStartInfo(exe)
             {
+                WorkingDirectory=Path.GetDirectoryName(exe)!,
                 UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
                 RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,
                 ArgumentList={"stdin","stdout","-l",lang,"--psm","6"}

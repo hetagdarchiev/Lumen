@@ -36,7 +36,6 @@ internal static class ProfileDirectoryTests
                     "new Unix profile is private to the current user");
 
             var ledger = new Ledger(folder, LocalVault.Open(folder));
-            ledger.ClearExamples();
             ledger.Save(new Entry { Name = "Private entry", Amount = 23.45m });
             var key = File.ReadAllBytes(Path.Combine(folder, "vault.key"));
             Environment.CurrentDirectory = second;

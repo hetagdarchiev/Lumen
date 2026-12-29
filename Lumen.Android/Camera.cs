@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Android.App;
+using Android.Content.PM;
 using Android.Content;
 using Android.Provider;
 using static Lumen.L10n;
@@ -13,12 +14,46 @@ public sealed partial class MainActivity
     TaskCompletionSource<byte[]?>? capture;
     string? captureFile;
     Android.Net.Uri? captureUri;
+    const int CameraPermissionRequest=861;
+    TaskCompletionSource<bool>? cameraPermission;
+    QrScanner? qrScanner;
+
+    // Both direct preview and ACTION_IMAGE_CAPTURE need this grant once the
+    // camera permission is declared. Only ask following a user action.
+    async Task RequireCamera(bool qr)
+    {
+        const string camera=global::Android.Manifest.Permission.Camera;
+        if(CheckSelfPermission(camera)!=Permission.Granted)
+        {
+            var request=cameraPermission;
+            if(request==null)
+            {
+                cameraPermission=request=new(TaskCreationOptions.RunContinuationsAsynchronously);
+                try { RequestPermissions([camera],CameraPermissionRequest); }
+                catch { cameraPermission=null; request.TrySetResult(false); }
+            }
+            if(!await request.Task)
+                throw new InvalidDataException(qr
+                    ? Tr("Нет доступа к камере. Разрешите его в настройках или выберите QR из файла.")
+                    : Tr("Камера недоступна. Выберите снимок из файла."));
+        }
+        if(!started||IsDestroyed||IsFinishing||NativeFeatures.Root?.Locked==true)throw new OperationCanceledException();
+    }
+
+    async Task<string?> ScanQr()
+    {
+        await RequireCamera(qr:true);
+        if(qrScanner!=null)return null;
+        var scanner=qrScanner=new QrScanner(this);
+        try { return await scanner.ShowAsync(); }
+        finally { scanner.Cancel(); qrScanner=null; }
+    }
 
     // Grant the system camera temporary access to one random, cache-only photo.
-    // No camera or general media permission is required.
-    Task<byte[]?> Capture()
+    async Task<byte[]?> Capture()
     {
-        if(capture!=null)return capture.Task;
+        await RequireCamera(qr:false);
+        if(capture!=null)return await capture.Task;
         var ready=new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
@@ -39,7 +74,7 @@ public sealed partial class MainActivity
             ClearCapture();
             ready.TrySetException(new InvalidDataException(Tr("Камера недоступна. Выберите снимок из файла.")));
         }
-        return ready.Task;
+        return await ready.Task;
     }
 
     void ClearCapture()

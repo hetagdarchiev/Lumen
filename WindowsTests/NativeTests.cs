@@ -23,7 +23,6 @@ internal class NativeTests : Application
             NativeFeatures.DeviceKeys=new WindowsKeys();
             var vault=LocalVault.Open(Folder,NativeFeatures.DeviceKeys);
             var ledger=new Ledger(Folder,vault);
-            ledger.ClearExamples();
             ledger.Save(new Entry{Kind="tx",Name="Private record",Amount=12.50m});
             var reopened=LocalVault.Open(Folder,new WindowsKeys());
             Check(reopened.DeviceBound&&!File.ReadAllText(Path.Combine(Folder,"ledger.json")).Contains("Private record")&&
