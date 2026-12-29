@@ -17,6 +17,11 @@ permissions:
 
 jobs:
   build:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.build_device && '["simulator","iphone"]' || '["simulator"]') }}
     runs-on: ${{ inputs.machine == 'macos-26' && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 60
     env:
@@ -51,18 +56,8 @@ jobs:
           xcodebuild -version
           dotnet --version
           dotnet workload install ios --version "$workload"
-      - name: Start a simulator during compilation
-        run: |
-          set -euo pipefail
-          device=$(xcrun simctl list devices available -j | python3 -c '
-          import json,sys
-          devices=json.load(sys.stdin)["devices"]
-          phones=[d for runtime,items in devices.items() if ".iOS-" in runtime for d in items if d["name"].startswith("iPhone")]
-          print(next((d for d in reversed(phones) if d["name"]=="iPhone 17"), phones[-1])["udid"])')
-          echo "DEVICE=$device" >> "$GITHUB_ENV"
-          xcrun simctl boot "$device"
-          xcrun --sdk macosx swiftc .github/scripts/check-screen.swift -o "$RUNNER_TEMP/check-screen"
       - name: Build for the iOS simulator
+        if: matrix.target == 'simulator'
         run: |
           bash Lumen.iOS/Widget/build.sh "$SIM_RID"
           dotnet build "$PROJECT" -c Debug -f net10.0-ios -r "$SIM_RID" -p:LumenWidget=true
@@ -72,12 +67,13 @@ jobs:
           test -s "$app/PlugIns/LumenWidget.appex/LumenWidget"
           ditto -c -k --keepParent "$app" Lumen-iOS-Simulator.zip
       - uses: actions/upload-artifact@v4
+        if: matrix.target == 'simulator'
         with:
           name: Lumen-iOS-Simulator
           path: Lumen-iOS-Simulator.zip
           if-no-files-found: error
       - name: Build unsigned application for iPhone
-        if: inputs.build_device
+        if: matrix.target == 'iphone'
         run: |
           bash Lumen.iOS/Widget/build.sh ios-arm64
           dotnet build "$PROJECT" -c Release -f net10.0-ios -r ios-arm64 -p:LumenWidget=true \
@@ -88,18 +84,34 @@ jobs:
           test -s "$app/PlugIns/LumenWidget.appex/LumenWidget"
           ditto -c -k --keepParent "$app" Lumen-iOS-Unsigned.zip
       - uses: actions/upload-artifact@v4
-        if: inputs.build_device
+        if: matrix.target == 'iphone'
         with:
           name: Lumen-iOS-Unsigned
           path: Lumen-iOS-Unsigned.zip
           if-no-files-found: error
+      - name: Build the SwiftUI test sender and screen checks
+        if: matrix.target == 'simulator'
+        run: bash .github/scripts/build-link-test.sh
+      - name: Start an iPhone simulator
+        if: matrix.target == 'simulator'
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          devices=json.load(sys.stdin)["devices"]
+          phones=[d for runtime,items in devices.items() if ".iOS-" in runtime for d in items if d["name"].startswith("iPhone")]
+          print(next((d for d in reversed(phones) if d["name"]=="iPhone 17"), phones[-1])["udid"])')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
       - name: Check the dashboard and warm and cold widget links
+        if: matrix.target == 'simulator'
         timeout-minutes: 25
         run: |
           set -euo pipefail
           app="Lumen.iOS/bin/Debug/net10.0-ios/$SIM_RID/Lumen.iOS.app"
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" "$app"
+          xcrun simctl install "$DEVICE" "$RUNNER_TEMP/WidgetLinks.app"
           screen() {
             local name=$1
             shift
@@ -116,18 +128,18 @@ jobs:
           echo "$launched"
           pid=${launched##* }
           screen ios-home "Overview" "Income"
-          xcrun simctl openurl "$DEVICE" lumen-personal://quick/task
+          xcrun simctl launch --terminate-running-process "$DEVICE" app.lumen.tests.widgetlinks task
           screen ios-task "New task"
           xcrun simctl terminate "$DEVICE" app.lumen.personal
           pid=
-          xcrun simctl openurl "$DEVICE" lumen-personal://quick/expense
+          xcrun simctl launch --terminate-running-process "$DEVICE" app.lumen.tests.widgetlinks expense
           screen ios-cold "New transaction"
       - name: Shut down the simulator
         if: always() && env.DEVICE != ''
         timeout-minutes: 2
         run: xcrun simctl shutdown "$DEVICE" || true
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.target == 'simulator'
         with:
           name: Lumen-iOS-Screens
           path: ios-*.png
