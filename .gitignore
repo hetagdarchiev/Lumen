@@ -45,6 +45,14 @@ Lumen.Relay/secrets/
 *.apk
 *.ipa
 *.aab
+*.msix
+*.msixbundle
+*.msixupload
+*.appxsym
+*.appx
+store.identity.json
+store-output/
+**/finance-consent.txt
 *.app/
 .dotnet/
 **/language.txt

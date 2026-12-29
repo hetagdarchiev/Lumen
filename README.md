@@ -27,6 +27,10 @@ Lumen is a personal finance app for phones and computers. New journals start emp
 
 ## Download Lumen 2.1.0
 
+[Code signing policy](docs/SIGNPATH.md) · [Privacy policy](docs/PRIVACY.md) · [Uninstall](docs/UNINSTALL.md) · [Support](https://github.com/hetagdarchiev/Lumen/issues)
+
+The Windows EXEs in this release are **unsigned**. We are preparing an application to SignPath Foundation for future releases. The [Microsoft Store package](docs/store/README.md) is a preview for validation. No Store listing is live yet.
+
 **New in 2.1** · Scan a code with the phone camera and confirm the destination. A fresh journal starts empty. Before updating, back up each device and upgrade all linked devices. Lumen keeps edited records and removes recognized, unchanged examples. [Security and firewall notices](docs/SECURITY.md).
 
 > **Updating from 1.x?** In the old version, choose **Settings → Save backup** on each device. Store the unencrypted JSON privately. Update all linked devices. On first launch, 2.0 encrypts your local journal. Older versions cannot open the new format.
@@ -104,3 +108,7 @@ dotnet run --project Lumen.Desktop -c Release
 ```
 
 [Build and test (RU)](docs/BUILD.md) · [CI checks](https://github.com/hetagdarchiev/Lumen/actions/workflows/checks.yml) · [LAN sync](Lumen/Sync) · [Optional relay](Lumen.Relay) · [Translations](Lumen/Localization) · [Third-party notices](THIRD-PARTY-NOTICES.txt)
+
+## License
+
+Lumen's original code is available under the [MIT License](LICENSE). Libraries, fonts and other third-party materials retain their [own licenses](THIRD-PARTY-NOTICES.txt).

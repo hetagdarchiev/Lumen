@@ -8,6 +8,11 @@ internal static class Program
     {
         string? dir = null;
         try {
+#if LUMEN_STORE
+            // MSIX has its own lifecycle. Never share the portable app's vault,
+            // writer lock, sync settings or update preferences.
+            StoreEdition.LocalState=Windows.Storage.ApplicationData.Current.LocalFolder.Path;
+#endif
             dir = ProfileDirectory.Open();
             using var writer=DesktopShell.Acquire(dir);
             if(writer==null)return;

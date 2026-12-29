@@ -30,16 +30,18 @@ public sealed class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if(ApplicationLifetime is not (IClassicDesktopStyleApplicationLifetime or ISingleViewApplicationLifetime)){base.OnFrameworkInitializationCompleted();return;}
-        Control root;
-        try { root=new SecureRoot(ProfileDirectory.Open()); }
-        catch(Exception e)
+        Control OpenJournal()
         {
-            root=new TextBlock {Text=Tr("Не удалось открыть хранилище Люмена. Данные не перезаписаны.")+"\n"+Tr(e.Message),TextWrapping=TextWrapping.Wrap,Margin=new(28)};
+            try { return new SecureRoot(ProfileDirectory.Open()); }
+            catch(Exception e)
+            {
+                return new TextBlock {Text=Tr("Не удалось открыть хранилище Люмена. Данные не перезаписаны.")+"\n"+Tr(e.Message),TextWrapping=TextWrapping.Wrap,Margin=new(28)};
+            }
         }
         if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var win=new Window{
-                Title=Tr("Люмен"),Content=root,Width=1250,Height=820,MinWidth=355,MinHeight=470,
+                Title=Tr("Люмен"),Width=1250,Height=820,MinWidth=355,MinHeight=470,
                 WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Brush.Parse("#0B111C"),
                 Icon=new WindowIcon(AssetLoader.Open(new Uri("avares://Lumen/Assets/icon.png")))
             };
@@ -49,10 +51,21 @@ public sealed class App : Application
                 win.Height=Math.Min(win.Height,screen.WorkingArea.Height/screen.Scaling*.94);
             }
             desktop.MainWindow=win;
-            if(root is SecureRoot secure) NativeFeatures.SetupDesktop?.Invoke(desktop,win,secure);
-            desktop.Exit+=(_,_)=> (root as SecureRoot)?.CloseApp();
+            void Start()
+            {
+                win.Content=OpenJournal();
+                win.Title=Tr("Люмен");
+                if(win.Content is SecureRoot secure)
+                {
+                    NativeFeatures.SetupDesktop?.Invoke(desktop,win,secure);
+                    desktop.Exit+=(_,_)=>secure.CloseApp();
+                }
+            }
+            if(StoreEdition.Enabled && !StoreEdition.Accepted())
+                win.Content=StoreEdition.Consent(Start,()=>win.Close());
+            else Start();
         }
-        else if(ApplicationLifetime is ISingleViewApplicationLifetime single) single.MainView=root;
+        else if(ApplicationLifetime is ISingleViewApplicationLifetime single) single.MainView=OpenJournal();
         base.OnFrameworkInitializationCompleted();
     }
 }

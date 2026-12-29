@@ -673,5 +673,16 @@
   "Личная синхронизация": "Personal sync",
   "Все записи на ваших устройствах объединятся. Подключайтесь только по коду со своего устройства.": "This will merge all records on your devices. Only use a code from a device you own.",
   "Синхронизация по QR": "Sync by QR code",
-  "На этом устройстве уже есть семья.": "This device is already in a family."
+  "На этом устройстве уже есть семья.": "This device is already in a family.",
+  "Ваши данные": "Your data",
+  "Люмен обрабатывает и хранит ваши финансовые записи в зашифрованном журнале на этом устройстве для учёта и расчёта статистики.": "Lumen processes and stores your financial records in an encrypted journal on this device to track your finances and calculate statistics.",
+  "Синхронизация выключена по умолчанию. При подключении личных устройств передаётся весь журнал. Для семьи передаются выбранные подписки, общие покупки и семейный бюджет.": "Sync is off by default. Personal sync shares your entire journal with your linked devices. Family sync shares selected subscriptions, shared shopping and the family budget.",
+  "Вы можете отключить обмен и отозвать согласие в настройках. Локальные данные можно удалить сбросом приложения в Windows. Без согласия журнал останется закрытым.": "You can turn off sync and withdraw consent in Settings. Reset the app in Windows to erase local data. The journal stays closed until you agree.",
+  "Политика конфиденциальности": "Privacy policy",
+  "Согласен на обработку и хранение данных": "I agree to data processing and storage",
+  "Выйти": "Exit",
+  "Обновления этой версии устанавливаются через Microsoft Store.": "Microsoft Store manages updates for this version.",
+  "Отозвать согласие и выйти": "Withdraw consent and exit",
+  "Люмен закроется. Журнал останется на устройстве. После повторного согласия ранее настроенная синхронизация возобновится.": "Lumen will close. Your journal will stay on this device. If you agree again, any previously configured sync will resume.",
+  "Правила семейного доступа": "Family sharing guidelines"
 }

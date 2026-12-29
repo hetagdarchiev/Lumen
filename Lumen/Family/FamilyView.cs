@@ -97,7 +97,18 @@ public sealed partial class LumenView
         var main=Col(14);
         var backButton=Link("‹ "+Tr("Подписки"),()=>Go(2));
         backButton.HorizontalAlignment=H.Left;
-        main.Children.Add(backButton);
+        if(StoreEdition.Enabled)
+        {
+            var rules=Link(Tr("Правила семейного доступа"),async()=>{
+                var url=new Uri("https://github.com/hetagdarchiev/Lumen/blob/main/docs/store/FAMILY.md");
+                try {if(TopLevel.GetTopLevel(this) is {} view && await view.Launcher.LaunchUriAsync(url))return;}
+                catch { }
+                Alert(url.AbsoluteUri,8000);
+            });
+            rules.HorizontalAlignment=H.Left;
+            main.Children.Add(mobile?Col(5,backButton,rules):Across("Auto,*,Auto",backButton,Gap(),rules));
+        }
+        else main.Children.Add(backButton);
         if(!family.Active || family.Busy && !family.Host)
         {
             var intro=Col(12,Heading(Tr("Семейные подписки")),

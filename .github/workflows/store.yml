@@ -1,0 +1,70 @@
+name: Microsoft Store · MSIX
+on:
+  workflow_dispatch:
+    inputs:
+      submission:
+        type: boolean
+        description: Use four reserved Partner Center identity variables (no upload to Store)
+        default: false
+      version:
+        type: string
+        description: Optional Store version A.B.C.0 (default from the desktop project)
+        required: false
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      AVALONIA_TELEMETRY_OPTOUT: '1'
+      LUMEN_PREVIEWS: ${{ github.workspace }}/store-output/screens
+      MODE: ${{ inputs.submission && 'Submission' || 'Preview' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Verify consent, storage and packaging safeguards
+        shell: pwsh
+        run: |
+          ./scripts/store/Test-StoreInputs.ps1
+          dotnet run --project Tests -c Release -- --store
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project Tests -c Release --no-build -- --store-screens
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (@(Get-ChildItem "$env:LUMEN_PREVIEWS/store/*/*.png").Count -ne 25) { throw 'Expected five screenshots per language.' }
+      - name: Build and verify the x64 and ARM64 bundle
+        shell: pwsh
+        env:
+          STORE_VERSION: ${{ inputs.version }}
+          STORE_NAME: ${{ vars.STORE_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+          STORE_DISPLAY_NAME: ${{ vars.STORE_DISPLAY_NAME }}
+        run: |
+          $opts=@{Mode=$env:MODE; OutputDirectory='store-output/Package'}
+          if ($env:STORE_VERSION) { $opts.PackageVersion=$env:STORE_VERSION }
+          if ($env:MODE -eq 'Submission') {
+            if ($env:GITHUB_REF -ne 'refs/heads/main') { throw 'Use the reviewed main branch for a submission.' }
+            $opts.IdentityPath=Join-Path $env:RUNNER_TEMP 'store.identity.json'
+            @{ Name=$env:STORE_NAME; Publisher=$env:STORE_PUBLISHER
+               PublisherDisplayName=$env:STORE_PUBLISHER_DISPLAY_NAME; DisplayName=$env:STORE_DISPLAY_NAME
+            } | ConvertTo-Json | Set-Content -LiteralPath $opts.IdentityPath -Encoding utf8
+          }
+          ./scripts/store/Build-Store.ps1 @opts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Lumen-Store-${{ env.MODE }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            store-output/Package/
+            store-output/screens/store/
+            docs/store/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

@@ -80,7 +80,7 @@ public sealed partial class LumenView
     void CheckIfDue()
     {
         var now=DateTime.UtcNow;
-        if(!NativeFeatures.Desktop || now<nextCheck || closed || hostRoot?.Locked==true)return;
+        if(StoreEdition.Enabled || !NativeFeatures.Desktop || now<nextCheck || closed || hostRoot?.Locked==true)return;
         nextCheck=now.AddDays(1);
         if(!AutoUpdate)return;
         var last=File.GetLastWriteTimeUtc(UpdateFile);
@@ -89,7 +89,7 @@ public sealed partial class LumenView
     }
     async void CheckUpdates(TextBlock? status=null)
     {
-        if(checking || closed)return;
+        if(StoreEdition.Enabled || checking || closed)return;
         checking=true;
         if(status!=null)status.Text=Tr("Проверяем обновления…");
         try
@@ -116,6 +116,7 @@ public sealed partial class LumenView
     }
     async void ReleasePage()
     {
+        if(StoreEdition.Enabled)return;
         try
         {
             if(TopLevel.GetTopLevel(this) is {} top && await top.Launcher.LaunchUriAsync(ReleaseCheck.Page))return;
@@ -139,32 +140,46 @@ public sealed partial class LumenView
     void VersionsPanel()
     {
         var status=T(newer!=null?Fmt("Доступна версия {0}",newer):Fmt("Установлена версия {0}",ReleaseCheck.Current),15,accent,600,true);
-        var body=Col(11,status,
+        var body=StoreEdition.Enabled?Col(11,status,
+            T(Tr("Обновления этой версии устанавливаются через Microsoft Store."),14,muted,450,true)):Col(11,status,
             T(Tr("Проверка обращается к GitHub. Личные записи остаются на устройстве. Новую версию вы устанавливаете самостоятельно."),14,muted,450,true),
             Primary(Tr("Проверить обновления"),()=>CheckUpdates(status),"Download"),
             Soft(Tr("Открыть релизы на GitHub"),ReleasePage));
         if(NativeFeatures.Desktop)
         {
-            body.Children.Add(LocalToggle(Tr("Проверять раз в сутки"),AutoUpdate,on=>{
+            if(!StoreEdition.Enabled)body.Children.Add(LocalToggle(Tr("Проверять раз в сутки"),AutoUpdate,on=>{
                 if(on){File.WriteAllText(UpdateFile,"1");CheckUpdates(status);}
                 else File.Delete(UpdateFile);
             }));
             body.Children.Add(Rule());
             if(NativeFeatures.GetTray is {} tray && NativeFeatures.SetTray is {} setTray)
                 body.Children.Add(LocalToggle(Tr("При сворачивании убирать в трей"),tray(),setTray));
-            if(NativeFeatures.GetAutoStart is {} startup && NativeFeatures.SetAutoStart is {} setStartup)
+            if(!StoreEdition.Enabled && NativeFeatures.GetAutoStart is {} startup && NativeFeatures.SetAutoStart is {} setStartup)
                 body.Children.Add(LocalToggle(Tr("Запускать при входе в Windows"),startup(),setStartup));
             body.Children.Add(T(Tr("Горячие клавиши в приложении"),15,ink,610,true));
             string key=OperatingSystem.IsMacOS()?"⌘":"Ctrl + ";
             foreach(var pair in new[]{("N",Tr("Расход")),("T",Tr("Задача")),("B",Tr("Подписки")),("R",Tr("Распознать чек")),("L",Tr("Заблокировать сейчас"))})
                 body.Children.Add(Across("*,Auto",T(pair.Item2,14,muted,480,true),T(key+pair.Item1,14,accent,600)));
         }
+        body.Children.Add(Soft(Tr("Политика конфиденциальности"),async()=>{
+            if(!await StoreEdition.OpenPolicy(this))Alert(StoreEdition.Policy.AbsoluteUri,8000);
+        }));
+        if(StoreEdition.Enabled)body.Children.Add(Soft(Tr("Отозвать согласие и выйти"),()=>{
+            Modal(Tr("Отозвать согласие и выйти"),Col(12,
+                T(Tr("Люмен закроется. Журнал останется на устройстве. После повторного согласия ранее настроенная синхронизация возобновится."),15,ink,490,true),
+                Primary(Tr("Отозвать согласие и выйти"),()=>{
+                    try{StoreEdition.Withdraw();(TopLevel.GetTopLevel(this) as Window)?.Close();}
+                    catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){Alert(Tr("Не удалось сохранить настройки."));}
+                },"Lock"),Soft(Tr("Отмена"),HideModal)));
+        }));
         body.Children.Add(Soft(Tr("Сохранить лицензии компонентов"),()=>
         {
             using var stream=typeof(ReleaseCheck).Assembly.GetManifestResourceStream("Lumen.notices.txt");
             if(stream==null){Alert(Tr("Не удалось прочитать файл."));return;}
             using var reader=new StreamReader(stream);
-            SaveFile("txt",reader.ReadToEnd());
+            using var license=typeof(ReleaseCheck).Assembly.GetManifestResourceStream("Lumen.license.txt");
+            using var mit=new StreamReader(license!);
+            SaveFile("txt",mit.ReadToEnd()+"\n\n"+reader.ReadToEnd());
         }));
         Modal(Tr("Приложение и обновления"),body);
     }

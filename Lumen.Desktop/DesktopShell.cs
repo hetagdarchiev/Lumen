@@ -93,8 +93,11 @@ internal static class DesktopShell
         }
         if(OperatingSystem.IsWindows())
         {
-            NativeFeatures.GetAutoStart=Startup.Enabled;
-            NativeFeatures.SetAutoStart=Startup.Set;
+            if(!StoreEdition.Enabled)
+            {
+                NativeFeatures.GetAutoStart=Startup.Enabled;
+                NativeFeatures.SetAutoStart=Startup.Set;
+            }
             tray=new TrayIcon{Icon=window.Icon,IsVisible=listener!=null && File.Exists(trayFlag)};
             Translate();
             tray.Clicked+=(_,_)=>Show();

@@ -673,5 +673,16 @@
   "Личная синхронизация": "Sincronización personal",
   "Все записи на ваших устройствах объединятся. Подключайтесь только по коду со своего устройства.": "Se combinarán todos los registros de tus dispositivos. Usa solo códigos de tus propios dispositivos.",
   "Синхронизация по QR": "Sincronizar con QR",
-  "На этом устройстве уже есть семья.": "Este dispositivo ya pertenece a una familia."
+  "На этом устройстве уже есть семья.": "Este dispositivo ya pertenece a una familia.",
+  "Ваши данные": "Tus datos",
+  "Люмен обрабатывает и хранит ваши финансовые записи в зашифрованном журнале на этом устройстве для учёта и расчёта статистики.": "Lumen procesa y guarda tus datos financieros en un registro cifrado en este dispositivo para llevar tus cuentas y calcular estadísticas.",
+  "Синхронизация выключена по умолчанию. При подключении личных устройств передаётся весь журнал. Для семьи передаются выбранные подписки, общие покупки и семейный бюджет.": "La sincronización está desactivada de forma predeterminada. Tus dispositivos vinculados comparten todo el registro. La familia comparte las suscripciones elegidas, las compras comunes y el presupuesto familiar.",
+  "Вы можете отключить обмен и отозвать согласие в настройках. Локальные данные можно удалить сбросом приложения в Windows. Без согласия журнал останется закрытым.": "Puedes desactivar la sincronización y retirar tu consentimiento en Ajustes. Restablece la aplicación en Windows para borrar los datos locales. El registro permanecerá cerrado hasta que aceptes.",
+  "Политика конфиденциальности": "Política de privacidad",
+  "Согласен на обработку и хранение данных": "Acepto el tratamiento y almacenamiento de mis datos",
+  "Выйти": "Salir",
+  "Обновления этой версии устанавливаются через Microsoft Store.": "Microsoft Store gestiona las actualizaciones de esta versión.",
+  "Отозвать согласие и выйти": "Retirar el consentimiento y salir",
+  "Люмен закроется. Журнал останется на устройстве. После повторного согласия ранее настроенная синхронизация возобновится.": "Lumen se cerrará. El registro se conservará en este dispositivo. Si vuelves a aceptar, se reanudará la sincronización que hayas configurado.",
+  "Правила семейного доступа": "Normas para compartir en familia"
 }

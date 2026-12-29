@@ -22,5 +22,6 @@
   <AvaloniaResource Remove="Assets/Fonts/*.otf" Condition="'$(LumenAndroid)' == 'true'" />
   <EmbeddedResource Include="Localization/*.json" LogicalName="Lumen.strings.%(Filename).json" WithCulture="false" />
   <EmbeddedResource Include="../THIRD-PARTY-NOTICES.txt" LogicalName="Lumen.notices.txt" WithCulture="false" />
+  <EmbeddedResource Include="../LICENSE" LogicalName="Lumen.license.txt" WithCulture="false" />
  </ItemGroup>
 </Project>

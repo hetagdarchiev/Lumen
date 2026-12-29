@@ -14,9 +14,13 @@
   <Version>2.1.0</Version>
   <ApplicationIcon>../Lumen/Assets/lumen.ico</ApplicationIcon>
   <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+  <DefineConstants Condition="'$(LumenStore)' == 'true'">$(DefineConstants);LUMEN_STORE</DefineConstants>
  </PropertyGroup>
  <ItemGroup>
+  <None Include="../LICENSE" Link="LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+  <None Include="../THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
   <InternalsVisibleTo Include="WindowsTests" />
+  <AssemblyMetadata Include="LumenDistribution" Value="MicrosoftStore" Condition="'$(LumenStore)' == 'true'" />
   <ProjectReference Include="../Lumen/Lumen.csproj"/>
   <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
   <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />

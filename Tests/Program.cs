@@ -20,10 +20,12 @@ var path=Path.Combine(Path.GetTempPath(),"native-test-"+Guid.NewGuid().ToString(
 var outdir=Environment.GetEnvironmentVariable("LUMEN_PREVIEWS")??Path.Combine(path,"screens");Directory.CreateDirectory(outdir);
 if(args.Contains("--stress")){StressTests.Run(Path.Combine(path,"stress"));return;}
 if(args.Contains("--showcase")){Showcase.Run(path,outdir);return;}
+if(args.Contains("--store-screens")){StoreScreens.Run(path,outdir);return;}
 if(args.Contains("--phone")){MobileLayoutTests.Run(path);return;}
 if(args.Contains("--shortcuts")){ShortcutTests.Run(path);return;}
 if(args.Contains("--modern")){ModernTests.Run(path,outdir);return;}
 if(args.Contains("--qr")){QrJoinTests.Run(path,outdir);return;}
+if(args.Contains("--store")){StoreTests.Run(path,outdir);return;}
 foreach(var w in new[]{1250,390,840,340}){
  var folder=Path.Combine(path,w.ToString());
  Directory.CreateDirectory(folder);
@@ -232,6 +234,7 @@ ModernTests.Run(path,outdir);
 QrJoinTests.Run(path,outdir);
 MobileLayoutTests.Run(path);
 ShortcutTests.Run(path);
+StoreTests.Run(path,outdir);
 
 sealed class PreviewBackground(string folder) : FamilyBackground(folder)
 {

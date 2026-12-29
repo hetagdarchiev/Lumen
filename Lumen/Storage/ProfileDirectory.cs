@@ -3,8 +3,10 @@ namespace Lumen;
 /// <summary>Use the same per-user directory for the process lock, journal and background services.</summary>
 public static class ProfileDirectory
 {
+    internal static string? StoreRoot { get; set; }
     public static string Open()
     {
+        if (StoreRoot is {} store) return Prepare(store);
         // On Unix the default overload returns "" for a missing XDG_DATA_HOME.
         // Combining that with a filename would write private data in the launch directory.
         var option = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()
